@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   Platform,
@@ -23,6 +23,7 @@ const webCursor =
 
 export default function LoginScreen() {
   const theme = useTheme();
+  const router = useRouter();
   const { ready, currentUser, demoUsers, login, loginAs } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -140,6 +141,20 @@ export default function LoginScreen() {
           </Pressable>
         </Card>
 
+        <View style={styles.loginRow}>
+          <ThemedText type="small" themeColor="textSecondary">
+            Don&apos;t have an account?
+          </ThemedText>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push('/signup')}
+            style={({ pressed }) => [webCursor, { opacity: pressed ? 0.7 : 1 }]}>
+            <ThemedText type="smallBold" style={{ color: theme.primary }}>
+              Sign up
+            </ThemedText>
+          </Pressable>
+        </View>
+
         <View style={styles.dividerRow}>
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
           <ThemedText type="caption" themeColor="textSecondary">
@@ -231,6 +246,12 @@ const styles = StyleSheet.create({
     borderRadius: Radius.md,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  loginRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
   },
   dividerRow: {
     flexDirection: 'row',

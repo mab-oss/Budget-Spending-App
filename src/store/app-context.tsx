@@ -8,22 +8,44 @@ import {
 } from 'react';
 
 import type { RewardDefinition } from '@/constants/rewards';
+import { findClaimableReward } from '@/constants/claim-rewards';
+import { pickRandomPrize, type WheelPrize } from '@/constants/wheel';
+import { computeLoggingStreak, type LoggingStreakSummary } from '@/lib/daily-streak';
+import { nextMessageIndex, pickMessage } from '@/lib/messages';
 import { getPeriodForDate, toDateKey, type Period } from '@/lib/periods';
 import { getEligibleRewardIds, getNextReward } from '@/lib/rewards';
+import { computeDueSpinAwards } from '@/lib/spins';
+import { entriesInPeriod, sumAmounts, sumEntries } from '@/lib/spending';
 import { computeStreakSummary, type StreakSummary } from '@/lib/streak';
 import { clearCheckins, loadCheckins, upsertCheckin } from '@/storage/checkins';
+import {
+  awardSpinMilestones,
+  clearQuestProgress,
+  EMPTY_QUEST,
+  loadQuestProgress,
+  recordClaim,
+  recordSpin,
+} from '@/storage/quest';
 import {
   clearUnlockedRewards,
   loadUnlockedRewards,
   unlockRewards,
 } from '@/storage/rewards';
 import { clearSettings, loadSettings, saveSettings } from '@/storage/settings';
+import {
+  clearSpendingEntries,
+  loadSpendingEntries,
+  upsertSpendingEntry,
+} from '@/storage/spending';
 import type {
+  CategoryAmounts,
   Checkin,
   CheckinStatus,
   DemoUser,
   PeriodType,
+  QuestProgress,
   Settings,
+  SpendingEntry,
   UnlockedReward,
 } from '@/types';
 
@@ -41,6 +63,18 @@ interface SettingsPatch {
   currency?: string;
 }
 
+export interface AppNotice {
+  id: number;
+  message: string;
+  wheel: boolean;
+}
+
+export interface SaveSpendingResult {
+  entry: SpendingEntry;
+  message: string;
+  earnedSpin: boolean;
+}
+
 interface AppContextValue {
   ready: boolean;
   settings: Settings | null;
@@ -50,9 +84,20 @@ interface AppContextValue {
   currentCheckin: Checkin | null;
   streak: StreakSummary;
   nextReward: RewardDefinition | null;
+  spendingEntries: SpendingEntry[];
+  quest: QuestProgress;
+  todayEntry: SpendingEntry | null;
+  todayTotalCents: number;
+  periodSpentCents: number;
+  loggingStreak: LoggingStreakSummary;
+  notice: AppNotice | null;
   completeOnboarding: (input: OnboardingInput) => void;
   updateSettings: (patch: SettingsPatch) => void;
   logSpending: (amountCents: number) => Checkin;
+  saveSpendingEntry: (dateKey: string, amounts: CategoryAmounts) => SaveSpendingResult;
+  spinWheel: () => WheelPrize | null;
+  claimReward: (rewardId: string) => boolean;
+  clearNotice: () => void;
   resetProgress: () => void;
   resetAll: () => void;
   refresh: () => void;
@@ -85,17 +130,29 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
   const [unlockedRewards, setUnlockedRewards] = useState<UnlockedReward[]>(() =>
     userId ? loadUnlockedRewards(userId) : [],
   );
+  const [spendingEntries, setSpendingEntries] = useState<SpendingEntry[]>(() =>
+    userId ? loadSpendingEntries(userId) : [],
+  );
+  const [quest, setQuest] = useState<QuestProgress>(() =>
+    userId ? loadQuestProgress(userId) : { ...EMPTY_QUEST },
+  );
+  const [notice, setNotice] = useState<AppNotice | null>(null);
+  const [messageIndex, setMessageIndex] = useState(0);
 
   const refresh = useCallback(() => {
     if (!userId) {
       setSettings(null);
       setCheckins([]);
       setUnlockedRewards([]);
+      setSpendingEntries([]);
+      setQuest({ ...EMPTY_QUEST });
       return;
     }
     setSettings(loadSettings(userId));
     setCheckins(loadCheckins(userId));
     setUnlockedRewards(loadUnlockedRewards(userId));
+    setSpendingEntries(loadSpendingEntries(userId));
+    setQuest(loadQuestProgress(userId));
   }, [userId]);
 
   const completeOnboarding = useCallback(
@@ -166,12 +223,86 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
     [userId, refresh],
   );
 
+  const saveSpendingEntry = useCallback(
+    (dateKey: string, amounts: CategoryAmounts): SaveSpendingResult => {
+      if (!userId) {
+        throw new Error('Sign in first.');
+      }
+      const totalCents = sumAmounts(amounts);
+      if (totalCents <= 0) {
+        throw new Error('Enter at least one amount.');
+      }
+
+      const entry = upsertSpendingEntry(userId, dateKey, amounts, totalCents);
+      const entries = loadSpendingEntries(userId);
+      const streak = computeLoggingStreak(entries, new Date());
+      const questNow = loadQuestProgress(userId);
+      const dueAwards = computeDueSpinAwards(
+        streak.current,
+        streak.currentStartKey,
+        questNow.spinAwards,
+      );
+      if (dueAwards.length > 0) {
+        awardSpinMilestones(userId, dueAwards);
+      }
+
+      const message = pickMessage(messageIndex);
+      setMessageIndex((prev) => nextMessageIndex(prev));
+      setNotice({
+        id: Date.now(),
+        message,
+        wheel: dueAwards.length > 0,
+      });
+      refresh();
+
+      return { entry, message, earnedSpin: dueAwards.length > 0 };
+    },
+    [userId, refresh, messageIndex],
+  );
+
+  const spinWheel = useCallback((): WheelPrize | null => {
+    if (!userId) {
+      return null;
+    }
+    const prize = pickRandomPrize();
+    const next = recordSpin(userId, prize.points);
+    if (!next) {
+      return null;
+    }
+    refresh();
+    return prize;
+  }, [userId, refresh]);
+
+  const claimReward = useCallback(
+    (rewardId: string): boolean => {
+      if (!userId) {
+        return false;
+      }
+      const reward = findClaimableReward(rewardId);
+      if (!reward) {
+        return false;
+      }
+      const next = recordClaim(userId, reward);
+      if (!next) {
+        return false;
+      }
+      refresh();
+      return true;
+    },
+    [userId, refresh],
+  );
+
+  const clearNotice = useCallback(() => setNotice(null), []);
+
   const resetProgress = useCallback(() => {
     if (!userId) {
       return;
     }
     clearCheckins(userId);
     clearUnlockedRewards(userId);
+    clearSpendingEntries(userId);
+    clearQuestProgress(userId);
+    setNotice(null);
     refresh();
   }, [userId, refresh]);
 
@@ -181,11 +312,15 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
     }
     clearCheckins(userId);
     clearUnlockedRewards(userId);
+    clearSpendingEntries(userId);
+    clearQuestProgress(userId);
     clearSettings(userId);
+    setNotice(null);
     refresh();
   }, [userId, refresh]);
 
   const now = new Date();
+  const todayKey = toDateKey(now);
   const currentPeriod = settings
     ? getPeriodForDate(now, settings.periodType, settings.weekStartDay)
     : null;
@@ -207,6 +342,12 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       )
     : EMPTY_STREAK;
   const nextReward = settings ? getNextReward(streak.best, settings.periodType) : null;
+  const todayEntry = spendingEntries.find((entry) => entry.dateKey === todayKey) ?? null;
+  const todayTotalCents = todayEntry?.totalCents ?? 0;
+  const periodSpentCents = currentPeriod
+    ? sumEntries(entriesInPeriod(spendingEntries, currentPeriod.startKey, currentPeriod.endKey))
+    : 0;
+  const loggingStreak = computeLoggingStreak(spendingEntries, now);
 
   const value = useMemo<AppContextValue>(
     () => ({
@@ -218,9 +359,20 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       currentCheckin,
       streak,
       nextReward,
+      spendingEntries,
+      quest,
+      todayEntry,
+      todayTotalCents,
+      periodSpentCents,
+      loggingStreak,
+      notice,
       completeOnboarding,
       updateSettings,
       logSpending,
+      saveSpendingEntry,
+      spinWheel,
+      claimReward,
+      clearNotice,
       resetProgress,
       resetAll,
       refresh,
@@ -234,9 +386,20 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       currentCheckin,
       streak,
       nextReward,
+      spendingEntries,
+      quest,
+      todayEntry,
+      todayTotalCents,
+      periodSpentCents,
+      loggingStreak,
+      notice,
       completeOnboarding,
       updateSettings,
       logSpending,
+      saveSpendingEntry,
+      spinWheel,
+      claimReward,
+      clearNotice,
       resetProgress,
       resetAll,
       refresh,

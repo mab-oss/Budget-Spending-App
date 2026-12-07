@@ -162,7 +162,8 @@ function SettingsForm({ settings, user }: { settings: Settings; user: DemoUser }
       <Card tone="danger" style={styles.cardStack}>
         <ThemedText type="smallBold">Danger zone</ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">
-          Reset clears your check-ins and rewards. Start over also removes your budget.
+          Reset clears your spending entries, points, spins, and unlocked rewards. Start over
+          also removes your budget.
         </ThemedText>
         <Button
           title="Reset progress"
@@ -175,7 +176,7 @@ function SettingsForm({ settings, user }: { settings: Settings; user: DemoUser }
       <ConfirmDialog
         visible={dialog === 'reset-progress'}
         title="Reset progress?"
-        message="This clears all check-ins and unlocked rewards for this account. Your budget stays the same."
+        message="This clears all spending entries, points, spins, and unlocked rewards for this account. Your budget stays the same."
         confirmLabel="Reset progress"
         destructive
         onConfirm={() => {
@@ -187,7 +188,7 @@ function SettingsForm({ settings, user }: { settings: Settings; user: DemoUser }
       <ConfirmDialog
         visible={dialog === 'start-over'}
         title="Start over?"
-        message="This clears your budget, check-ins, and rewards, then sends you back to setup."
+        message="This clears your budget, spending entries, points, spins, and rewards, then sends you back to setup."
         confirmLabel="Start over"
         destructive
         onConfirm={() => {

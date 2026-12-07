@@ -1,100 +1,131 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Redirect, useRouter } from 'expo-router';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
-import { StatusBadge } from '@/components/status-badge';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMoney } from '@/lib/money';
-import { formatPeriodLabel, fromDateKey } from '@/lib/periods';
+import { formatDayLabel } from '@/lib/spending';
 import { useApp } from '@/store/app-context';
+import { useAuth } from '@/store/auth-context';
+
+const webCursor =
+  Platform.OS === 'web' ? ({ cursor: 'pointer' } as unknown as object) : undefined;
 
 export default function HistoryScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { ready, settings, checkins } = useApp();
+  const { ready: authReady, currentUser } = useAuth();
+  const { ready: appReady, settings, spendingEntries, loggingStreak } = useApp();
 
-  if (!ready || !settings) {
-    return <Loading />;
+  if (!authReady || !appReady) {
+    return <Loading label="Loading history..." />;
   }
 
-  const wins = checkins.filter((checkin) => checkin.status === 'win').length;
-  const losses = checkins.length - wins;
-  const totalSpent = checkins.reduce((sum, checkin) => sum + checkin.spentCents, 0);
+  if (!currentUser) {
+    return <Redirect href="/login" />;
+  }
+
+  if (!settings) {
+    return <Redirect href="/onboarding" />;
+  }
+
+  const currency = settings.currency;
+  const daysLogged = spendingEntries.length;
+  const totalLogged = spendingEntries.reduce((sum, entry) => sum + entry.totalCents, 0);
 
   return (
     <Page>
-      <ThemedText type="heading">History</ThemedText>
+      <View style={styles.header}>
+        <ThemedText type="label" themeColor="textSecondary">
+          Your quest
+        </ThemedText>
+        <ThemedText type="heading">Spending history</ThemedText>
+        <ThemedText themeColor="textSecondary">
+          Every day you&apos;ve logged, most recent first. Tap Edit to fix any amount.
+        </ThemedText>
+      </View>
 
-      <View style={styles.summaryRow}>
-        <Card style={styles.summaryCard}>
+      <View style={styles.statGrid}>
+        <Card style={styles.statCard}>
           <ThemedText type="caption" themeColor="textSecondary">
-            Wins
+            Days logged
           </ThemedText>
-          <ThemedText type="subtitle" style={{ color: theme.success }}>
-            {wins}
+          <ThemedText type="subtitle" style={{ color: theme.primary }}>
+            {daysLogged}
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            entries saved
           </ThemedText>
         </Card>
-        <Card style={styles.summaryCard}>
+        <Card style={styles.statCard}>
           <ThemedText type="caption" themeColor="textSecondary">
-            Losses
+            Total logged
           </ThemedText>
-          <ThemedText type="subtitle" style={{ color: theme.danger }}>
-            {losses}
+          <ThemedText type="subtitle">{formatMoney(totalLogged, currency)}</ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            across all days
           </ThemedText>
         </Card>
-        <Card style={styles.summaryCard}>
+        <Card style={styles.statCard}>
           <ThemedText type="caption" themeColor="textSecondary">
-            Total spent
+            Best streak
           </ThemedText>
-          <ThemedText type="smallBold">{formatMoney(totalSpent, settings.currency)}</ThemedText>
+          <ThemedText type="subtitle" style={{ color: theme.warning }}>
+            {loggingStreak.best}
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            days in a row
+          </ThemedText>
         </Card>
       </View>
 
-      {checkins.length === 0 ? (
+      {spendingEntries.length === 0 ? (
         <Card style={styles.empty}>
-          <Ionicons name="receipt-outline" size={40} color={theme.textSecondary} />
-          <ThemedText type="smallBold">No check-ins yet</ThemedText>
+          <Ionicons name="receipt-outline" size={32} color={theme.textSecondary} />
+          <ThemedText type="smallBold">No spending logged yet</ThemedText>
           <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
-            Log your first period to start building your history.
+            Log your first day and it will show up here with a full breakdown.
           </ThemedText>
-          <Button title="Check in now" onPress={() => router.push('/checkin')} />
+          <Button title="Log spending" icon="add" onPress={() => router.push('/checkin')} />
         </Card>
       ) : (
         <View style={styles.list}>
-          {checkins.map((checkin) => {
-            const period = {
-              start: fromDateKey(checkin.periodStart),
-              end: fromDateKey(checkin.periodEnd),
-              startKey: checkin.periodStart,
-              endKey: checkin.periodEnd,
-            };
-            const remaining = checkin.budgetCents - checkin.spentCents;
-            const over = remaining < 0;
+          {spendingEntries.map((entry) => {
+            const categoryCount = Object.values(entry.amounts).filter(
+              (value) => (value ?? 0) > 0,
+            ).length;
             return (
-              <Card key={checkin.id} style={styles.cardStack}>
-                <View style={styles.rowBetween}>
-                  <ThemedText type="smallBold">
-                    {formatPeriodLabel(period, checkin.periodType)}
-                  </ThemedText>
-                  <StatusBadge status={checkin.status} />
-                </View>
-                <View style={styles.rowBetween}>
+              <Card key={entry.id} style={styles.entryRow}>
+                <View style={styles.grow}>
+                  <ThemedText type="smallBold">{formatDayLabel(entry.dateKey)}</ThemedText>
                   <ThemedText type="caption" themeColor="textSecondary">
-                    Spent {formatMoney(checkin.spentCents, settings.currency)} of{' '}
-                    {formatMoney(checkin.budgetCents, settings.currency)}
-                  </ThemedText>
-                  <ThemedText
-                    type="caption"
-                    style={{ color: over ? theme.danger : theme.success }}>
-                    {over ? 'Over' : 'Left'} {formatMoney(Math.abs(remaining), settings.currency)}
+                    {categoryCount} categor{categoryCount === 1 ? 'y' : 'ies'}
                   </ThemedText>
                 </View>
+                <ThemedText type="smallBold">{formatMoney(entry.totalCents, currency)}</ThemedText>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Edit entry for ${formatDayLabel(entry.dateKey)}`}
+                  onPress={() =>
+                    router.push({ pathname: '/checkin', params: { date: entry.dateKey } })
+                  }
+                  style={({ pressed }) => [
+                    styles.editButton,
+                    { borderColor: theme.border },
+                    webCursor,
+                    { opacity: pressed ? 0.7 : 1 },
+                  ]}>
+                  <Ionicons name="create-outline" size={14} color={theme.primary} />
+                  <ThemedText type="caption" style={{ color: theme.primary }}>
+                    Edit
+                  </ThemedText>
+                </Pressable>
               </Card>
             );
           })}
@@ -105,31 +136,28 @@ export default function HistoryScreen() {
 }
 
 const styles = StyleSheet.create({
-  summaryRow: {
+  header: { gap: 4 },
+  statGrid: { flexDirection: 'row', gap: Spacing.three },
+  statCard: { flex: 1, gap: Spacing.one },
+  list: { gap: Spacing.two },
+  entryRow: {
     flexDirection: 'row',
-    gap: Spacing.three,
-  },
-  summaryCard: {
-    flex: 1,
-    gap: Spacing.one,
-  },
-  list: {
+    alignItems: 'center',
     gap: Spacing.two,
   },
-  cardStack: {
-    gap: Spacing.two,
-  },
+  grow: { flex: 1 },
   empty: {
     alignItems: 'center',
     gap: Spacing.two,
   },
-  center: {
-    textAlign: 'center',
-  },
-  rowBetween: {
+  center: { textAlign: 'center' },
+  editButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.two,
+    gap: Spacing.one,
+    borderWidth: 1,
+    borderRadius: Radius.sm,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 4,
   },
 });
