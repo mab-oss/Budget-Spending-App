@@ -5,6 +5,7 @@ import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ThemedText } from '@/components/themed-text';
@@ -24,13 +25,18 @@ export default function OnboardingScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { ready: authReady, currentUser } = useAuth();
-  const { ready: appReady, settings, completeOnboarding } = useApp();
+  const { ready: appReady, settings, completeOnboarding, loadError, retryLoad } = useApp();
   const [periodType, setPeriodType] = useState<PeriodType>('daily');
   const [budgetInput, setBudgetInput] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   if (!authReady || !appReady) {
-    return <Loading label="Loading your quest..." />;
+    return loadError ? (
+      <LoadError message={loadError} onRetry={retryLoad} />
+    ) : (
+      <Loading label="Loading your quest..." />
+    );
   }
 
   if (!currentUser) {
@@ -41,15 +47,25 @@ export default function OnboardingScreen() {
     return <Redirect href="/home" />;
   }
 
-  const handleStart = () => {
+  const handleStart = async () => {
+    if (saving) {
+      return;
+    }
     const budgetCents = parseMoneyToCents(budgetInput);
     if (!budgetCents || budgetCents <= 0) {
       setError('Enter a budget greater than $0.');
       return;
     }
     setError(null);
-    completeOnboarding({ periodType, budgetCents, currency: 'USD' });
-    router.replace('/home');
+    setSaving(true);
+    try {
+      await completeOnboarding({ periodType, budgetCents, currency: 'USD' });
+      router.replace('/home');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save your budget.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -113,7 +129,12 @@ export default function OnboardingScreen() {
           </ThemedText>
         ) : null}
 
-        <Button title="Start my quest" icon="arrow-forward" onPress={handleStart} />
+        <Button
+          title="Start my quest"
+          icon="arrow-forward"
+          onPress={handleStart}
+          loading={saving}
+        />
 
         <View style={styles.note}>
           <Ionicons name="information-circle-outline" size={16} color={theme.textSecondary} />

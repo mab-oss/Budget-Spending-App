@@ -132,6 +132,20 @@ export function runSuite(openDatabase) {
     assert.equal((await call('DELETE', `/bills/${bill.id}`, undefined, other)).status, 404);
   });
 
+  test('reset: deletes only your own spending and budget', async () => {
+    const person = { fullName: 'Third', email: 'third@example.com', password: 'password3' };
+    const third = (await call('POST', '/auth/signup', person)).data.token;
+    await call('PUT', '/settings', { periodType: 'daily', budgetCents: 1000 }, third);
+    await call('PUT', '/spending/2026-12-09', { amounts: { other: 500 } }, third);
+    assert.equal((await call('DELETE', '/spending', undefined, third)).status, 200);
+    assert.deepEqual((await call('GET', '/spending', undefined, third)).data, []);
+    assert.equal((await call('GET', '/settings', undefined, third)).data.budgetCents, 1000);
+    assert.equal((await call('DELETE', '/settings', undefined, third)).status, 200);
+    assert.equal((await call('GET', '/settings', undefined, third)).data, null);
+    assert.ok((await call('GET', '/spending')).data.length > 0);
+    assert.equal((await call('GET', '/settings')).data.budgetCents, 20000);
+  });
+
   test('log out ends the session', async () => {
     assert.equal((await call('POST', '/auth/logout')).status, 200);
     assert.equal((await call('GET', '/me')).status, 401);

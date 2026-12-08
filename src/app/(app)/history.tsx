@@ -4,6 +4,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
 import { ThemedText } from '@/components/themed-text';
@@ -21,10 +22,15 @@ export default function HistoryScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { ready: authReady, currentUser } = useAuth();
-  const { ready: appReady, settings, spendingEntries, loggingStreak } = useApp();
+  const { ready: appReady, settings, spendingEntries, loggingStreak, loadError, retryLoad } =
+    useApp();
 
   if (!authReady || !appReady) {
-    return <Loading label="Loading history..." />;
+    return loadError ? (
+      <LoadError message={loadError} onRetry={retryLoad} />
+    ) : (
+      <Loading label="Loading history..." />
+    );
   }
 
   if (!currentUser) {

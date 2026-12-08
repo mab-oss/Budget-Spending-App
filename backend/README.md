@@ -25,8 +25,10 @@ Add `?today=YYYY-MM-DD` to any request so "today" matches the user's device.
 | POST /api/auth/logout | | Ends the session |
 | GET /api/me | | Who is signed in |
 | GET, PUT /api/settings | periodType, budgetCents, currency, weekStartDay | Daily or weekly budget (null until set) |
+| DELETE /api/settings | | Deletes the budget, so setup starts over |
 | GET /api/spending | ?from= &to= (optional) | Spending by day |
 | PUT /api/spending/2026-12-08 | amounts: { groceries: 2500 } | Saves one day, replacing what was there |
+| DELETE /api/spending | | Deletes all of your spending |
 | GET /api/budget | | Budget, spent, bills due, left to spend |
 | POST /api/budget/check | amountCents | Can I afford this? Saves nothing |
 | GET, POST /api/savings | title, targetCents, targetDate (optional) | Savings goals |

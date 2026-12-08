@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
 import { ProgressBar } from '@/components/progress-bar';
@@ -18,10 +19,14 @@ import { useAuth } from '@/store/auth-context';
 export default function RewardsScreen() {
   const theme = useTheme();
   const { ready: authReady, currentUser } = useAuth();
-  const { ready: appReady, quest, claimReward } = useApp();
+  const { ready: appReady, quest, claimReward, loadError, retryLoad } = useApp();
 
   if (!authReady || !appReady) {
-    return <Loading label="Loading rewards..." />;
+    return loadError ? (
+      <LoadError message={loadError} onRetry={retryLoad} />
+    ) : (
+      <Loading label="Loading rewards..." />
+    );
   }
 
   if (!currentUser) {

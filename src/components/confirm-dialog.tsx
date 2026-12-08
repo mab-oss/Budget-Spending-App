@@ -12,6 +12,7 @@ interface ConfirmDialogProps {
   confirmLabel?: string;
   cancelLabel?: string;
   destructive?: boolean;
+  busy?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -23,6 +24,7 @@ export function ConfirmDialog({
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
   destructive = false,
+  busy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -37,11 +39,18 @@ export function ConfirmDialog({
           <ThemedText type="subtitle">{title}</ThemedText>
           <ThemedText themeColor="textSecondary">{message}</ThemedText>
           <View style={styles.actions}>
-            <Button title={cancelLabel} variant="ghost" onPress={onCancel} style={styles.flex} />
+            <Button
+              title={cancelLabel}
+              variant="ghost"
+              onPress={onCancel}
+              disabled={busy}
+              style={styles.flex}
+            />
             <Button
               title={confirmLabel}
               variant={destructive ? 'danger' : 'primary'}
               onPress={onConfirm}
+              loading={busy}
               style={styles.flex}
             />
           </View>

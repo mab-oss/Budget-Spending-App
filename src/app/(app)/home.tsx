@@ -5,6 +5,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
 import { PrizeWheel } from '@/components/prize-wheel';
@@ -42,6 +43,8 @@ export default function HomeScreen() {
     notice,
     clearNotice,
     spinWheel,
+    loadError,
+    retryLoad,
   } = useApp();
 
   const [wheelOpenedByUser, setWheelOpenedByUser] = useState(false);
@@ -63,7 +66,11 @@ export default function HomeScreen() {
   };
 
   if (!ready || !settings || !currentPeriod) {
-    return <Loading label="Loading your quest..." />;
+    return loadError ? (
+      <LoadError message={loadError} onRetry={retryLoad} />
+    ) : (
+      <Loading label="Loading your quest..." />
+    );
   }
 
   const currency = settings.currency;

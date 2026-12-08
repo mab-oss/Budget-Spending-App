@@ -155,3 +155,80 @@ git push -u origin backend-mysql
 ```
 
 Result: 28 files pushed to the `backend-mysql` branch. I opened [pull request #2](https://github.com/mab-oss/Budget-Spending-App/pull/2), which has no conflicts and is waiting for the group to review.
+
+### 11. Save budgets and spending to MySQL - done
+
+Claude added two backend endpoints for the reset buttons on the Settings page: `DELETE /api/spending` and `DELETE /api/settings`. There are now 8 backend tests.
+
+Restart the backend so it uses the new code:
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App\backend
+npm run test:mysql
+npm start
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Save budgets and spending to the backend for real accounts.
+Read backend/README.md, src/lib/api.ts, src/store/app-context.tsx,
+src/store/auth-context.tsx, src/storage/session.ts and src/types.ts first.
+
+1. A real account is one signed in with a token (loadSessionToken).
+   For real accounts, settings and spending entries come from the API
+   and are kept in React state, not in localStorage.
+   Demo accounts must keep working in the browser exactly as they do now.
+2. Put the API calls in a new file, src/lib/budget-api.ts. Add
+   ?today=YYYY-MM-DD to every call, using toDateKey(new Date()).
+   Use GET, PUT and DELETE /settings, GET and DELETE /spending,
+   and PUT /spending/<date>.
+   PUT /settings needs all fields, so merge changes with current settings.
+   API spending has no id, createdAt or updatedAt. Use dateKey as the id
+   and the current time for the two dates.
+3. In app-context.tsx, load settings and spending when a real user signs in.
+   Keep ready false until both have loaded.
+   If loading fails, show the error message and a "Try again" button.
+   Never send the user to onboarding because of a failed load.
+4. Make completeOnboarding, updateSettings, saveSpendingEntry, resetProgress
+   and resetAll async. Change the screen data only after the API call works.
+   resetProgress deletes spending. resetAll deletes spending, then settings.
+5. In onboarding.tsx, checkin.tsx and settings.tsx, wait for the save before
+   changing pages or showing "Saved." Show the error message if it fails.
+   Block double clicks while saving.
+6. Streaks, spins, points and rewards stay in localStorage, but must be
+   calculated from the spending loaded from the API.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- All 8 backend tests pass on MySQL.
+- Problem: `npm start` failed with `EADDRINUSE` on port 3000.
+- Cause: an older copy of the backend was still running.
+- Fix: stopped the old copy, then ran `npm start` again. This command finds and stops whatever is using port 3000:
+
+```powershell
+Stop-Process -Id (Get-NetTCPConnection -LocalPort 3000 -State Listen).OwningProcess -Force
+```
+
+- opencode (SubQ Savant 1.4 Free) connected budgets and spending to the backend in about 15 minutes. It reported no typecheck or lint errors and 100 of 100 tests passed.
+- Claude reviewed the code and fixed three things:
+  - Accounts with no budget now go to the setup page instead of loading forever.
+  - The account type is checked once per sign-in, so another tab cannot change it.
+  - Removed the old "Saved on this device only" text.
+- After those fixes, typecheck and lint show no errors and all 100 tests pass.
+- Browser test: set a $50 daily budget and logged $12 of groceries. Then I logged in from an InPrivate window and saw the same $12 spent and $38 remaining, so the data comes from MySQL.
+
+### 12. Pushed budgets and spending to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Save budgets and spending to MySQL"
+git push
+```

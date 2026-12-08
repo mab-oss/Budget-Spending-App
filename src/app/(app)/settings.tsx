@@ -6,6 +6,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
 import { SegmentedControl } from '@/components/segmented-control';
@@ -26,10 +27,14 @@ type DialogKind = 'reset-progress' | 'start-over' | null;
 
 export default function SettingsScreen() {
   const { currentUser } = useAuth();
-  const { ready, settings } = useApp();
+  const { ready, settings, loadError, retryLoad } = useApp();
 
   if (!ready || !settings || !currentUser) {
-    return <Loading />;
+    return loadError ? (
+      <LoadError message={loadError} onRetry={retryLoad} />
+    ) : (
+      <Loading />
+    );
   }
 
   return <SettingsForm settings={settings} user={currentUser} />;
@@ -46,17 +51,64 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) {
+      return;
+    }
     const budgetCents = parseMoneyToCents(budgetInput);
     if (!budgetCents || budgetCents <= 0) {
       setError('Enter a budget greater than $0.');
       return;
     }
     setError(null);
-    updateSettings({ periodType, budgetCents });
-    setSaved(true);
-    setTimeout(() => setSaved(false), 1800);
+    setSaving(true);
+    try {
+      await updateSettings({ periodType, budgetCents });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1800);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save your changes.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResetProgress = async () => {
+    if (resetting) {
+      return;
+    }
+    setResetting(true);
+    setError(null);
+    try {
+      await resetProgress();
+      setDialog(null);
+    } catch (err) {
+      setDialog(null);
+      setError(err instanceof Error ? err.message : 'Could not reset your progress.');
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleResetAll = async () => {
+    if (resetting) {
+      return;
+    }
+    setResetting(true);
+    setError(null);
+    try {
+      await resetAll();
+      setDialog(null);
+      router.replace('/onboarding');
+    } catch (err) {
+      setDialog(null);
+      setError(err instanceof Error ? err.message : 'Could not reset your account.');
+    } finally {
+      setResetting(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -141,7 +193,7 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
             Saved.
           </ThemedText>
         ) : null}
-        <Button title="Save changes" icon="save-outline" onPress={handleSave} />
+        <Button title="Save changes" icon="save-outline" onPress={handleSave} loading={saving} />
       </Card>
 
       <Card style={styles.cardStack}>
@@ -179,11 +231,15 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
         message="This clears all spending entries, points, spins, and unlocked rewards for this account. Your budget stays the same."
         confirmLabel="Reset progress"
         destructive
+        busy={resetting}
         onConfirm={() => {
-          resetProgress();
-          setDialog(null);
+          void handleResetProgress();
         }}
-        onCancel={() => setDialog(null)}
+        onCancel={() => {
+          if (!resetting) {
+            setDialog(null);
+          }
+        }}
       />
       <ConfirmDialog
         visible={dialog === 'start-over'}
@@ -191,12 +247,15 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
         message="This clears your budget, spending entries, points, spins, and rewards, then sends you back to setup."
         confirmLabel="Start over"
         destructive
+        busy={resetting}
         onConfirm={() => {
-          resetAll();
-          setDialog(null);
-          router.replace('/onboarding');
+          void handleResetAll();
         }}
-        onCancel={() => setDialog(null)}
+        onCancel={() => {
+          if (!resetting) {
+            setDialog(null);
+          }
+        }}
       />
     </Page>
   );

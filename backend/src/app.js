@@ -139,6 +139,11 @@ async function saveSettings(ctx) {
   return getSettings(ctx);
 }
 
+async function deleteSettings({ db, user }) {
+  await db.run('DELETE FROM settings WHERE user_id = ?', [user.id]);
+  return { ok: true };
+}
+
 // ---------- Spending ----------
 
 async function listSpending({ db, user, query, today }) {
@@ -181,6 +186,11 @@ async function saveSpending({ db, user, body, params, today }) {
     amounts: Object.fromEntries(amounts),
     totalCents: amounts.reduce((sum, [, amount]) => sum + amount, 0),
   };
+}
+
+async function deleteSpending({ db, user }) {
+  await db.run('DELETE FROM spending WHERE user_id = ?', [user.id]);
+  return { ok: true };
 }
 
 // ---------- Check your budget before spending ----------
@@ -395,7 +405,9 @@ const PRIVATE_ROUTES = [
   ['GET', /^\/api\/me$/, getMe],
   ['GET', /^\/api\/settings$/, getSettings],
   ['PUT', /^\/api\/settings$/, saveSettings],
+  ['DELETE', /^\/api\/settings$/, deleteSettings],
   ['GET', /^\/api\/spending$/, listSpending],
+  ['DELETE', /^\/api\/spending$/, deleteSpending],
   ['PUT', /^\/api\/spending\/([\d-]+)$/, saveSpending],
   ['GET', /^\/api\/budget$/, getBudget],
   ['POST', /^\/api\/budget\/check$/, checkBudget],

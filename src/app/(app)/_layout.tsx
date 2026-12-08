@@ -15,6 +15,7 @@ import { ThemedText } from '@/components/themed-text';
 import { UserChip } from '@/components/user-chip';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { useApp } from '@/store/app-context';
 import { useAuth } from '@/store/auth-context';
 
 const NAV_ITEMS = [
@@ -26,6 +27,7 @@ const NAV_ITEMS = [
 
 export default function AppLayout() {
   const { ready, currentUser } = useAuth();
+  const { ready: appReady, settings } = useApp();
 
   if (!ready) {
     return <Loading label="Loading BudgetQuest..." />;
@@ -33,6 +35,10 @@ export default function AppLayout() {
 
   if (!currentUser) {
     return <Redirect href="/login" />;
+  }
+
+  if (appReady && !settings?.onboardingComplete) {
+    return <Redirect href="/onboarding" />;
   }
 
   return (
