@@ -394,7 +394,6 @@ Result:
   - The eye icon on the sign-up page now sits on the right side of the password boxes.
 - After those fixes, lint shows no errors and all 140 tests pass.
 - Browser test: made a $100 laptop goal. Adding $29 showed 29%, taking out $50 was blocked, taking out $9 showed 20%, and adding $80 showed "Goal reached!"
-- Still to check: the pages at phone size (375px wide), and the eye icon on the sign-up page.
 
 ### 18. Pushed the Savings page to GitHub
 
@@ -402,5 +401,22 @@ Result:
 cd C:\Users\rmoor\Budget-Spending-App
 git add .
 git commit -m "Add Savings page"
+git push
+```
+
+### 19. Checked the app at phone size
+
+In the browser: press F12, then Ctrl + Shift + M, and set the width to 375.
+
+- Home, Bills, Savings, Rewards and Settings all fit. Nothing overlaps or is cut off.
+- Problem: the top menu took up four rows.
+- Fix: Claude moved the account name next to the logo on small screens, so the menu should take three rows. Typecheck passes.
+- Still to check: the new menu in the browser, and the eye icon on the sign-up page.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npm run lint
+git add .
+git commit -m "Make the top menu smaller on phones"
 git push
 ```
