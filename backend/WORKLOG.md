@@ -290,3 +290,58 @@ git add .
 git commit -m "Add Bills page"
 git push
 ```
+
+### 15. Added "Can I afford this?" to the Home page - done
+
+Prompt for opencode (written by Claude):
+
+```
+Add a "Can I afford this?" box to the Home page, using the existing backend.
+Read backend/README.md, getBudget and checkBudget in backend/src/app.js,
+src/lib/budget-api.ts, src/app/(app)/home.tsx, src/app/(app)/bills.tsx
+and src/store/app-context.tsx first.
+
+1. Add checkBudget(amountCents) to src/lib/budget-api.ts. It calls
+   POST /budget/check with ?today=YYYY-MM-DD like the other calls there.
+2. Create src/components/afford-card.tsx and show it on Home right below
+   the "Spent today" card. It has one amount box and a "Check" button.
+3. Show the answer in the same card:
+   - Within budget: "Yes, this fits your budget." and how much is left after.
+   - Over budget: "Not right now." and how much it goes over by.
+   Below that, show the math in small text: budget, already spent,
+   bills due (hide it if $0), and this purchase.
+   Say "today" for daily budgets and "this week" for weekly budgets.
+4. Checking never saves spending. Clear the old answer when the amount,
+   the budget or the logged spending changes.
+5. Show an error if the amount is empty, zero or not a number, or if the
+   backend can't be reached. Block double clicks while checking.
+6. Demo accounts have no token, so do the same math in the browser from
+   their budget and spending, with no bills and no API calls.
+7. Use the existing components, colors and font sizes. Nothing may overlap
+   or be cut off at 375px wide.
+8. Put the math for the answer in a small function and add tests for
+   under budget, exactly on budget and over budget.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 7 minutes. It reported no typecheck or lint errors and 119 of 119 tests passed.
+- Claude reviewed the code and fixed two things:
+  - The old answer now clears when you leave the Home page or switch between daily and weekly, because the bills or budget may have changed.
+  - The amount box can now shrink to fit a phone screen.
+- After those fixes, lint shows no errors and all 119 tests pass.
+- Browser test: with a $50 budget, $47.49 spent and a $10 bill due today, checking a $20 purchase said "Not right now" and $27.49 over budget, which is correct.
+
+### 16. Pushed "Can I afford this?" to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add Can I afford this to Home page"
+git push
+```

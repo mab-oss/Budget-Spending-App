@@ -84,3 +84,25 @@ export async function saveSpending(
 export async function deleteSpending(): Promise<void> {
   await apiRequest<{ ok: boolean }>(withToday('/spending'), { method: 'DELETE' });
 }
+
+/** What the backend sends back for "can I afford this?". */
+export interface BudgetCheckResult {
+  periodType: PeriodType;
+  periodStart: string;
+  periodEnd: string;
+  budgetCents: number;
+  spentCents: number;
+  billsDueCents: number;
+  leftToSpendCents: number;
+  amountCents: number;
+  leftAfterCents: number;
+  withinBudget: boolean;
+}
+
+/** Answers "can I afford this?" without saving anything. */
+export async function checkBudget(amountCents: number): Promise<BudgetCheckResult> {
+  return apiRequest<BudgetCheckResult>(withToday('/budget/check'), {
+    method: 'POST',
+    body: { amountCents },
+  });
+}

@@ -3,6 +3,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { AffordCard } from '@/components/afford-card';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { LoadError } from '@/components/load-error';
@@ -191,6 +192,8 @@ export default function HomeScreen() {
           onPress={() => router.push('/checkin')}
         />
       </Card>
+
+      <AffordCard />
 
       {quest.spinsAvailable > 0 ? (
         <Card tone="warning" style={styles.cardStack}>
