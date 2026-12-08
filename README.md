@@ -73,4 +73,5 @@ A Node.js and MySQL backend for BudgetQuest, in the [`backend`](backend) folder.
 **My work:** planned the backend features, set up the MySQL database, ran the backend and its tests, and fixed setup problems. The backend code was written with Claude (AI), and the app was connected to it with opencode (SubQ Savant 1.4 Free).
 
 - [Setup and API guide](backend/README.md)
+- [Code guide: what each part does](backend/CODE-GUIDE.md)
 - [Work log with every step](backend/WORKLOG.md)

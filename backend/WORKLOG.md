@@ -488,3 +488,14 @@ git add .
 git commit -m "Fix spacing on login, sign-up and log spending pages"
 git push
 ```
+
+### 23. Added a code guide
+
+Claude wrote `backend/CODE-GUIDE.md`, which explains what each backend file, function, table and script does.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add backend code guide"
+git push
+```
