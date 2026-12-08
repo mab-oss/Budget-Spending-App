@@ -2,6 +2,7 @@ import type { SavingsGoal } from '../savings-api';
 import {
   goalAmountError,
   goalPercent,
+  goalPlan,
   goalProgress,
   parseTargetDateInput,
   totalSavedCents,
@@ -95,6 +96,81 @@ describe('parseTargetDateInput', () => {
     expect(parseTargetDateInput('2026-12-08', today).error).toBe(
       'Enter a real date as MM/DD/YYYY.',
     );
+  });
+});
+
+describe('goalPlan', () => {
+  const today = new Date(2026, 11, 8, 23, 59);
+
+  function dateKeyInDays(days: number): string {
+    const date = new Date(2026, 11, 8, 12);
+    date.setDate(date.getDate() + days);
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
+  }
+
+  it('has no plan without a target date', () => {
+    expect(goalPlan(1000, 10000, null, today)).toBeNull();
+  });
+
+  it('has no plan when the goal is already reached', () => {
+    expect(goalPlan(10000, 10000, dateKeyInDays(30), today)).toBeNull();
+    expect(goalPlan(12000, 10000, dateKeyInDays(30), today)).toBeNull();
+  });
+
+  it('splits 28 days into 4 weeks', () => {
+    expect(goalPlan(0, 10000, dateKeyInDays(28), today)).toEqual({
+      kind: 'weekly',
+      weeks: 4,
+      amountCents: 2500,
+    });
+  });
+
+  it('rounds 8 days up to 2 weeks', () => {
+    expect(goalPlan(0, 10000, dateKeyInDays(8), today)).toEqual({
+      kind: 'weekly',
+      weeks: 2,
+      amountCents: 5000,
+    });
+  });
+
+  it('treats 7 days as 1 week', () => {
+    expect(goalPlan(0, 10000, dateKeyInDays(7), today)).toEqual({
+      kind: 'weekly',
+      weeks: 1,
+      amountCents: 10000,
+    });
+  });
+
+  it('asks for the full amount with 3 days left', () => {
+    expect(goalPlan(2500, 10000, dateKeyInDays(3), today)).toEqual({
+      kind: 'by-date',
+      amountCents: 7500,
+    });
+  });
+
+  it('asks for the full amount when the date is today', () => {
+    expect(goalPlan(2500, 10000, dateKeyInDays(0), today)).toEqual({
+      kind: 'by-date',
+      amountCents: 7500,
+    });
+  });
+
+  it('marks a passed date as late', () => {
+    expect(goalPlan(2500, 10000, dateKeyInDays(-1), today)).toEqual({
+      kind: 'late',
+      amountCents: 7500,
+    });
+  });
+
+  it('rounds the weekly amount up to the next cent', () => {
+    // 1000 cents over 3 weeks is 333.33..., so 334 a week is enough.
+    expect(goalPlan(0, 1000, dateKeyInDays(21), today)).toEqual({
+      kind: 'weekly',
+      weeks: 3,
+      amountCents: 334,
+    });
   });
 });
 

@@ -17,9 +17,11 @@ import { formatMoney, parseMoneyToCents } from '@/lib/money';
 import {
   goalAmountError,
   goalPercent,
+  goalPlan,
   goalProgress,
   parseTargetDateInput,
   totalSavedCents,
+  type GoalPlan,
 } from '@/lib/savings';
 import {
   addToSavingsGoal,
@@ -53,6 +55,17 @@ interface AmountForm {
 
 function messageFor(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'Something went wrong.';
+}
+
+function planMessage(plan: GoalPlan, targetDate: string, currency: string): string {
+  const amount = formatMoney(plan.amountCents, currency);
+  if (plan.kind === 'weekly') {
+    return `Save ${amount} a week to reach this by ${formatDueDate(targetDate)}.`;
+  }
+  if (plan.kind === 'by-date') {
+    return `Save ${amount} by ${formatDueDate(targetDate)} to reach this.`;
+  }
+  return `Target date passed. ${amount} to go.`;
 }
 
 export default function SavingsScreen() {
@@ -457,6 +470,7 @@ function SavingsManager() {
           {goals.map((goal) => {
             const percent = goalPercent(goal.savedCents, goal.targetCents);
             const reached = percent >= 100;
+            const plan = goalPlan(goal.savedCents, goal.targetCents, goal.targetDate);
             const activeAmountForm = amountForm?.id === goal.id ? amountForm : null;
             const takingOut = activeAmountForm?.takingOut === true;
 
@@ -515,6 +529,14 @@ function SavingsManager() {
                     </View>
                   ) : null}
                 </View>
+
+                {plan && goal.targetDate ? (
+                  <ThemedText
+                    type="caption"
+                    themeColor={plan.kind === 'late' ? 'warning' : 'textSecondary'}>
+                    {planMessage(plan, goal.targetDate, currency)}
+                  </ThemedText>
+                ) : null}
 
                 {activeAmountForm ? (
                   <View style={[styles.amountForm, { borderTopColor: theme.border }]}>

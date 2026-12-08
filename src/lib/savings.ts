@@ -23,6 +23,46 @@ export function goalPercent(savedCents: number, targetCents: number): number {
   return Math.max(0, Math.min(100, Math.floor((savedCents * 100) / targetCents)));
 }
 
+export type GoalPlan =
+  | { kind: 'weekly'; weeks: number; amountCents: number }
+  | { kind: 'by-date'; amountCents: number }
+  | { kind: 'late'; amountCents: number };
+
+/**
+ * How much to put aside to reach a goal on time, or null when there is
+ * nothing to plan (no target date, or the goal is already reached).
+ */
+export function goalPlan(
+  savedCents: number,
+  targetCents: number,
+  targetDate: string | null,
+  today: Date = new Date(),
+): GoalPlan | null {
+  if (!targetDate) {
+    return null;
+  }
+  if (!Number.isFinite(savedCents) || !Number.isFinite(targetCents) || targetCents <= 0) {
+    return null;
+  }
+  const remainingCents = targetCents - savedCents;
+  if (remainingCents <= 0) {
+    return null;
+  }
+  const daysLeft = daysUntilDue(targetDate, today);
+  if (!Number.isFinite(daysLeft)) {
+    return null;
+  }
+  if (daysLeft < 0) {
+    return { kind: 'late', amountCents: remainingCents };
+  }
+  if (daysLeft >= 7) {
+    const weeks = Math.ceil(daysLeft / 7);
+    // Whole cents, rounded up so the weekly amount is never short.
+    return { kind: 'weekly', weeks, amountCents: Math.ceil(remainingCents / weeks) };
+  }
+  return { kind: 'by-date', amountCents: remainingCents };
+}
+
 export interface TargetDateResult {
   /** YYYY-MM-DD, or null when the field is empty. */
   dateKey: string | null;

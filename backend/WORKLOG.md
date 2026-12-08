@@ -634,3 +634,49 @@ git add .
 git commit -m "Show bills due soon on Home page"
 git push
 ```
+
+### 26. Add a savings helper to the Savings page - code written, browser test still to do
+
+Prompt for opencode (written by Claude):
+
+```
+Add a savings helper line to each goal on the Savings page.
+Read src/lib/savings.ts, src/lib/bills.ts, src/lib/money.ts,
+src/lib/__tests__/savings.test.ts and src/app/(app)/savings.tsx first.
+
+1. Add a pure function to src/lib/savings.ts that takes the saved amount,
+   target amount, target date and today, and works out the plan:
+   - No target date, or goal already reached: no plan.
+   - 7 or more days left: the amount to save each week. Weeks are the days
+     left divided by 7, rounded up. Round the amount up to the next cent.
+   - 0 to 6 days left: the full amount still needed.
+   - Date already passed: the full amount still needed, marked as late.
+   Use daysUntilDue from bills.ts for the days.
+2. Show one small line in each goal card, under the percent row:
+   - "Save $25.00 a week to reach this by Jan 5, 2027."
+   - "Save $25.00 by Dec 10, 2026 to reach this."
+   - "Target date passed. $25.00 to go."
+   Show nothing when there is no plan.
+3. Use the existing caption text size and colors. Use the warning color only
+   for the late message. Nothing may be cut off at 375px wide.
+4. Do not save anything new and do not add any API calls.
+5. Add tests for: no date, goal reached, 28 days, 8 days, 7 days, 3 days,
+   today, date passed, and rounding up to the next cent.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in under 2 minutes. It reported no typecheck or lint errors and 164 of 164 tests passed.
+- Claude reviewed the code.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add savings helper"
+git push
+```
