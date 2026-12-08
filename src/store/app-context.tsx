@@ -26,6 +26,7 @@ import { getEligibleRewardIds, getNextReward } from '@/lib/rewards';
 import { computeDueSpinAwards } from '@/lib/spins';
 import { entriesInPeriod, sumAmounts, sumEntries } from '@/lib/spending';
 import { computeStreakSummary, type StreakSummary } from '@/lib/streak';
+import { computeWinCheckins } from '@/lib/wins';
 import { clearCheckins, loadCheckins, upsertCheckin } from '@/storage/checkins';
 import {
   awardSpinMilestones,
@@ -442,9 +443,15 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
   const currentPeriod = settings
     ? getPeriodForDate(now, settings.periodType, settings.weekStartDay)
     : null;
+  // Spending decides the win streak; stored check-ins only fill periods with no spending.
+  const winCheckins = useMemo(
+    () =>
+      settings ? computeWinCheckins(spendingEntries, checkins, settings) : checkins,
+    [settings, spendingEntries, checkins],
+  );
   const currentCheckin =
     currentPeriod && settings
-      ? (checkins.find(
+      ? (winCheckins.find(
           (checkin) =>
             checkin.periodStart === currentPeriod.startKey &&
             checkin.periodType === settings.periodType,
@@ -452,7 +459,7 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
       : null;
   const streak = settings
     ? computeStreakSummary(
-        checkins,
+        winCheckins,
         settings.periodType,
         settings.weekStartDay,
         now,
@@ -472,7 +479,7 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
       ready,
       loadError,
       settings,
-      checkins,
+      checkins: winCheckins,
       unlockedRewards,
       currentPeriod,
       currentCheckin,
@@ -501,7 +508,7 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
       ready,
       loadError,
       settings,
-      checkins,
+      winCheckins,
       unlockedRewards,
       currentPeriod,
       currentCheckin,

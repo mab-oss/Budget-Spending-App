@@ -39,6 +39,7 @@ export default function HomeScreen() {
     todayEntry,
     todayTotalCents,
     loggingStreak,
+    streak,
     quest,
     spendingEntries,
     notice,
@@ -90,6 +91,15 @@ export default function HomeScreen() {
   );
   const nextRewardProgress =
     FIRST_REWARD.costPoints > 0 ? Math.min(1, quest.points / FIRST_REWARD.costPoints) : 1;
+  const loggingUnit = loggingStreak.current === 1 ? 'day in a row' : 'days in a row';
+  const winUnit =
+    settings.periodType === 'weekly'
+      ? streak.current === 1
+        ? 'week under budget'
+        : 'weeks under budget'
+      : streak.current === 1
+        ? 'day under budget'
+        : 'days under budget';
 
   return (
     <Page>
@@ -228,18 +238,24 @@ export default function HomeScreen() {
             {loggingStreak.current}
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
-            days in a row
+            {loggingUnit}
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            Best: {loggingStreak.best}
           </ThemedText>
         </Card>
         <Card style={styles.statCard}>
           <ThemedText type="caption" themeColor="textSecondary">
-            Best streak
+            Win streak
           </ThemedText>
           <ThemedText type="subtitle" style={{ color: theme.primary }}>
-            {loggingStreak.best}
+            {streak.current}
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
-            personal record
+            {winUnit}
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            Best: {streak.best}
           </ThemedText>
         </Card>
       </View>

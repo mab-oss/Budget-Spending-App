@@ -410,13 +410,67 @@ In the browser: press F12, then Ctrl + Shift + M, and set the width to 375.
 
 - Home, Bills, Savings, Rewards and Settings all fit. Nothing overlaps or is cut off.
 - Problem: the top menu took up four rows.
-- Fix: Claude moved the account name next to the logo on small screens, so the menu should take three rows. Typecheck passes.
-- Still to check: the new menu in the browser, and the eye icon on the sign-up page.
+- Fix: Claude moved the account name next to the logo on small screens, so the menu now takes three rows. Typecheck and lint pass, and I checked it in the browser.
+- Still to check: the eye icon on the sign-up page.
 
 ```powershell
 cd C:\Users\rmoor\Budget-Spending-App
 npm run lint
 git add .
 git commit -m "Make the top menu smaller on phones"
+git push
+```
+
+### 20. Made staying under budget count as a win - done
+
+Prompt for opencode (written by Claude):
+
+```
+Make staying under budget count as a win, as our proposal describes.
+Read src/store/app-context.tsx, src/lib/streak.ts, src/lib/periods.ts,
+src/lib/spending.ts, src/storage/seed.ts, src/types.ts
+and src/app/(app)/home.tsx first.
+
+1. Create src/lib/wins.ts with a pure function that takes the spending
+   entries, the stored check-ins and the settings, and returns Checkin[]:
+   - Group the spending by period (day or week) with getPeriodForDate.
+   - A period with logged spending is a win if its total is at or under the
+     current budget. Otherwise it is a loss.
+   - Keep stored check-ins of the same period type for periods that have no
+     spending entries, so the demo accounts keep their history.
+   - If a period has both, the spending entries decide.
+2. In app-context.tsx, use that list for the win streak (computeStreakSummary)
+   and for checkins and currentCheckin in the context value. Do not save the
+   new list anywhere. It must update right away when spending or the budget
+   changes, for real accounts and demo accounts.
+3. On Home, keep two streak cards and do not repeat any number:
+   - "Logging streak": current days in a row, with "Best: X" in small text.
+   - "Win streak": current wins in a row, with "days under budget" or
+     "weeks under budget", and "Best: X" in small text.
+   Use "day" or "week" when the number is 1.
+4. Leave the logging streak, spins, points and rewards rules as they are.
+5. Add tests for: under budget, exactly on budget, over budget, a missed day
+   ending the streak, several days adding up in one week, and stored
+   check-ins being kept or replaced.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 7 minutes. It reported no typecheck or lint errors and 148 of 148 tests passed.
+- Claude reviewed the code and found nothing to fix.
+- Browser test: with a $50 budget and $27.49 spent, the win streak was 1. With a $20 budget, it dropped to 0. The demo account Maya shows 8.
+- Good to know: past days are judged by the current budget, so changing the budget can change old wins and losses.
+
+### 21. Pushed the win streak to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Count staying under budget as a win"
 git push
 ```
