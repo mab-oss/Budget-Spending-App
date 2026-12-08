@@ -1,6 +1,6 @@
 import { format, isSameDay, subDays } from 'date-fns';
 
-import type { CategoryAmounts, SpendingEntry } from '@/types';
+import type { CategoryAmounts, SpendingCategory, SpendingEntry } from '@/types';
 import { fromDateKey, toDateKey } from './periods';
 
 export function sumAmounts(amounts: CategoryAmounts): number {
@@ -21,6 +21,52 @@ export function entriesInPeriod(
   endKey: string,
 ): SpendingEntry[] {
   return entries.filter((entry) => entry.dateKey >= startKey && entry.dateKey <= endKey);
+}
+
+export interface CategoryTotal {
+  category: SpendingCategory;
+  totalCents: number;
+  percent: number;
+}
+
+/**
+ * Totals per category for today and the 29 days before it, biggest first.
+ * Categories with no spending are left out; percent is the category's share
+ * of the 30-day total, rounded to a whole number.
+ */
+export function categoryTotalsLast30Days(
+  entries: SpendingEntry[],
+  today: Date,
+): CategoryTotal[] {
+  const endKey = toDateKey(today);
+  const startKey = toDateKey(subDays(today, 29));
+  const totals = new Map<SpendingCategory, number>();
+
+  for (const entry of entries) {
+    if (entry.dateKey < startKey || entry.dateKey > endKey) {
+      continue;
+    }
+    for (const [category, amount] of Object.entries(entry.amounts) as [
+      SpendingCategory,
+      number | undefined,
+    ][]) {
+      if (!amount) {
+        continue;
+      }
+      totals.set(category, (totals.get(category) ?? 0) + amount);
+    }
+  }
+
+  const ranked = Array.from(totals.entries())
+    .filter(([, totalCents]) => totalCents > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const grandTotal = ranked.reduce((sum, [, totalCents]) => sum + totalCents, 0);
+
+  return ranked.map(([category, totalCents]) => ({
+    category,
+    totalCents,
+    percent: Math.round((totalCents / grandTotal) * 100),
+  }));
 }
 
 const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

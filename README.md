@@ -66,7 +66,8 @@ A Node.js and MySQL backend for BudgetQuest, in the [`backend`](backend) folder.
 - Budget check before spending (connected to the app's screens)
 - Subscriptions and bills with next due dates (connected to the app's screens)
 - Savings goals (connected to the app's screens)
-- Win streak: each day or week you log spending and stay within budget counts as a win
+- Win streak: each day or week you log spending and stay within budget counts as a win, and wins unlock badges
+- Extras: bills due soon on the Home page, a weekly savings helper, and a spending by category chart
 
 **Not done yet:** points, spins and rewards still save in the browser.
 

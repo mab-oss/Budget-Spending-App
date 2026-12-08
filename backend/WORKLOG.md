@@ -589,7 +589,7 @@ git commit -m "Show win badges on Rewards page"
 git push
 ```
 
-### 25. Add "Bills due soon" to the Home page - code written, browser test still to do
+### 25. Added "Bills due soon" to the Home page - done
 
 Prompt for opencode (written by Claude):
 
@@ -627,6 +627,7 @@ Result:
 
 - opencode (SubQ Savant 1.4 Free) built it in about 9 minutes. It reported no typecheck or lint errors and 155 of 155 tests passed.
 - Claude reviewed the code and found nothing to fix.
+- Browser test: a $10 phone bill due in 2 days showed up on Home. With no bills due soon, the card was hidden.
 
 ```powershell
 cd C:\Users\rmoor\Budget-Spending-App
@@ -635,7 +636,7 @@ git commit -m "Show bills due soon on Home page"
 git push
 ```
 
-### 26. Add a savings helper to the Savings page - code written, browser test still to do
+### 26. Added a savings helper to the Savings page - done
 
 Prompt for opencode (written by Claude):
 
@@ -672,11 +673,59 @@ and show me the real results.
 Result:
 
 - opencode (SubQ Savant 1.4 Free) built it in under 2 minutes. It reported no typecheck or lint errors and 164 of 164 tests passed.
-- Claude reviewed the code.
+- Claude reviewed the code and found nothing to fix.
+- Browser test: a $100 goal due January 5 with $20 saved said "Save $20.00 a week".
 
 ```powershell
 cd C:\Users\rmoor\Budget-Spending-App
 git add .
 git commit -m "Add savings helper"
+git push
+```
+
+### 27. Add a spending by category chart to the History page - code written, browser test still to do
+
+Prompt for opencode (written by Claude):
+
+```
+Add a "Where your money went" chart to the History page.
+Read src/lib/spending.ts, src/constants/categories.ts, src/lib/money.ts,
+src/components/progress-bar.tsx and src/app/(app)/history.tsx first.
+
+1. Add a pure function to src/lib/spending.ts that takes the spending entries
+   and today, and returns the total for each category over the last 30 days
+   (today and the 29 days before it), biggest first. Leave out categories
+   with $0. Include each category's percent of the total, rounded to a
+   whole number.
+2. On the History page, put the chart in one card above the list of days.
+   Title: "Where your money went". Small text: "Last 30 days" and the total.
+3. Show one row per category: icon, name, amount, percent and a bar.
+   Use the existing ProgressBar in one color for every row. The bar length
+   is the category's share of the total. Show "<1%" instead of "0%".
+4. Use spendingEntries from useApp, so it works for real and demo accounts
+   with no new API calls. Hide the card if there is no spending in the
+   last 30 days.
+5. Do not install any chart library.
+6. Use the existing components, spacing and font sizes. Nothing may overlap
+   or be cut off at 375px wide.
+7. Add tests for: adding up the same category over several days, sorting,
+   skipping $0, the 30-day limit (29 days ago counts, 30 days ago does not),
+   and no spending.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in under 2 minutes. It reported no typecheck or lint errors and 169 of 169 tests passed.
+- Claude reviewed the chart code and found nothing to fix. Claude also made the three boxes at the top of History wrap on phones, because they were too narrow for the dollar amount. Typecheck passes.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add spending by category chart"
 git push
 ```
