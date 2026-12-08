@@ -1,0 +1,119 @@
+import type { Bill } from '../bills-api';
+import {
+  billStatus,
+  daysUntilDue,
+  formatDueDate,
+  formatDueDateInput,
+  parseDueDateInput,
+  sortBillsByDue,
+} from '../bills';
+
+describe('parseDueDateInput', () => {
+  it('turns MM/DD/YYYY into a date key', () => {
+    expect(parseDueDateInput('12/08/2026')).toBe('2026-12-08');
+    expect(parseDueDateInput('01/05/2027')).toBe('2027-01-05');
+  });
+
+  it('accepts one-digit months and days', () => {
+    expect(parseDueDateInput('1/5/2027')).toBe('2027-01-05');
+  });
+
+  it('accepts a leap day in a leap year', () => {
+    expect(parseDueDateInput('02/29/2028')).toBe('2028-02-29');
+  });
+
+  it('rejects dates that do not exist', () => {
+    expect(parseDueDateInput('02/30/2026')).toBeNull();
+    expect(parseDueDateInput('02/29/2026')).toBeNull();
+    expect(parseDueDateInput('13/01/2026')).toBeNull();
+    expect(parseDueDateInput('00/10/2026')).toBeNull();
+    expect(parseDueDateInput('12/00/2026')).toBeNull();
+  });
+
+  it('rejects other formats and empty text', () => {
+    expect(parseDueDateInput('2026-12-08')).toBeNull();
+    expect(parseDueDateInput('12/08/26')).toBeNull();
+    expect(parseDueDateInput('12-08-2026')).toBeNull();
+    expect(parseDueDateInput('')).toBeNull();
+  });
+});
+
+describe('formatDueDateInput', () => {
+  it('turns a date key into MM/DD/YYYY', () => {
+    expect(formatDueDateInput('2026-12-08')).toBe('12/08/2026');
+    expect(formatDueDateInput('2027-01-05')).toBe('01/05/2027');
+  });
+});
+
+describe('formatDueDate', () => {
+  it('shows a friendly date', () => {
+    expect(formatDueDate('2026-12-08')).toBe('Dec 8, 2026');
+  });
+});
+
+describe('daysUntilDue', () => {
+  const today = new Date(2026, 11, 8, 23, 59);
+
+  it('is zero when the bill is due today', () => {
+    expect(daysUntilDue('2026-12-08', today)).toBe(0);
+  });
+
+  it('counts the days until a future due date', () => {
+    expect(daysUntilDue('2026-12-15', today)).toBe(7);
+    expect(daysUntilDue('2027-01-01', today)).toBe(24);
+  });
+
+  it('is negative when the bill is overdue', () => {
+    expect(daysUntilDue('2026-12-01', today)).toBe(-7);
+  });
+
+  it('ignores the time of day and daylight saving changes', () => {
+    expect(daysUntilDue('2026-12-08', new Date(2026, 11, 8, 0, 1))).toBe(0);
+    // US daylight saving starts on March 8, 2026.
+    expect(daysUntilDue('2026-03-09', new Date(2026, 2, 7, 12))).toBe(2);
+  });
+});
+
+describe('billStatus', () => {
+  it('marks past due dates as overdue', () => {
+    expect(billStatus(-1)).toEqual({ label: 'Overdue', tone: 'danger' });
+    expect(billStatus(-30)).toEqual({ label: 'Overdue', tone: 'danger' });
+  });
+
+  it('marks today as due today', () => {
+    expect(billStatus(0)).toEqual({ label: 'Due today', tone: 'warning' });
+  });
+
+  it('counts down to future due dates', () => {
+    expect(billStatus(1)).toEqual({ label: 'Due in 1 day', tone: 'warning' });
+    expect(billStatus(5)).toEqual({ label: 'Due in 5 days', tone: 'warning' });
+    expect(billStatus(30)).toEqual({ label: 'Due in 30 days', tone: 'neutral' });
+  });
+});
+
+describe('sortBillsByDue', () => {
+  const bill = (id: string, title: string, nextDue: string): Bill => ({
+    id,
+    title,
+    category: 'subscriptions',
+    amountCents: 1000,
+    frequency: 'monthly',
+    nextDue,
+    daysUntilDue: 0,
+  });
+
+  it('puts the soonest bill first and does not change the input', () => {
+    const bills = [
+      bill('c', 'Cable', '2026-12-20'),
+      bill('a', 'Rent', '2026-12-01'),
+      bill('b', 'Phone', '2026-12-10'),
+    ];
+    expect(sortBillsByDue(bills).map((item) => item.id)).toEqual(['a', 'b', 'c']);
+    expect(bills.map((item) => item.id)).toEqual(['c', 'a', 'b']);
+  });
+
+  it('breaks ties by title', () => {
+    const bills = [bill('b', 'Zeta', '2026-12-10'), bill('a', 'Alpha', '2026-12-10')];
+    expect(sortBillsByDue(bills).map((item) => item.title)).toEqual(['Alpha', 'Zeta']);
+  });
+});

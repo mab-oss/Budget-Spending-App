@@ -232,3 +232,61 @@ git add .
 git commit -m "Save budgets and spending to MySQL"
 git push
 ```
+
+### 13. Added the Bills page - done
+
+I am building the three missing screens, one at a time: bills, the budget check, then savings goals.
+
+Prompt for opencode (written by Claude):
+
+```
+Add a Bills page for subscriptions and bills, using the existing backend.
+Read backend/README.md, the bills code in backend/src/app.js,
+src/lib/api.ts, src/lib/budget-api.ts, src/app/(app)/_layout.tsx,
+src/app/(app)/settings.tsx and src/store/app-context.tsx first.
+
+1. Create src/lib/bills-api.ts for GET, POST, PUT and DELETE /bills and
+   POST /bills/<id>/pay. Add ?today=YYYY-MM-DD to every call, the same way
+   budget-api.ts does.
+2. Create src/app/(app)/bills.tsx and add "Bills" to the top menu after Home.
+   Let the menu links wrap so nothing overlaps or is cut off at 375px wide.
+3. At the top, show the monthly total and the next bill due. Below that,
+   list all bills, soonest first. Each one shows its name, amount, how often,
+   due date and status: Overdue, Due today, or Due in X days.
+4. Add and edit use one form: name, amount, category, weekly/monthly/yearly,
+   and next due date (MM/DD/YYYY). Check the input and show clear errors.
+5. "Mark as paid" opens a ConfirmDialog with two choices: add it to today's
+   spending, or only move the due date because it was already logged.
+   Say that no real money is sent. Send the bill's nextDue as dueDate.
+   After paying, reload the bills. If spending was added, also call
+   refresh() from useApp so the home page is correct.
+6. Delete asks for confirmation first, and says this does not cancel the
+   real subscription.
+7. Show loading, empty and error states. Block double clicks while saving.
+   Demo accounts have no token, so show them "Sign up for an account to
+   track bills." and make no API calls.
+8. Use the existing components, colors and font sizes so it matches the
+   other pages.
+9. Add tests for any new date or status functions.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built the Bills page in about 9 minutes. It reported no typecheck or lint errors and 116 of 116 tests passed, including 16 new ones.
+- Claude read through the code and found no bugs that needed fixing.
+- Browser test: added Netflix for $15.49 a month and marked it as paid. The home page went from $12.00 to $27.49 spent, with $22.51 remaining.
+- Still to check: the top menu in a narrow window.
+
+### 14. Pushed the Bills page to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add Bills page"
+git push
+```

@@ -20,6 +20,7 @@ import { useAuth } from '@/store/auth-context';
 
 const NAV_ITEMS = [
   { name: 'home', href: '/home', label: 'Home', icon: 'home-outline' },
+  { name: 'bills', href: '/bills', label: 'Bills', icon: 'receipt-outline' },
   { name: 'history', href: '/history', label: 'History', icon: 'time-outline' },
   { name: 'rewards', href: '/rewards', label: 'Rewards', icon: 'gift-outline' },
   { name: 'settings', href: '/settings', label: 'Settings', icon: 'settings-outline' },
@@ -148,6 +149,9 @@ const styles = StyleSheet.create({
   },
   links: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    flexShrink: 1,
+    minWidth: 0,
     alignItems: 'center',
     gap: Spacing.one,
   },

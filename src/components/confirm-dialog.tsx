@@ -11,9 +11,12 @@ interface ConfirmDialogProps {
   message: string;
   confirmLabel?: string;
   cancelLabel?: string;
+  /** Optional second choice, shown stacked under the confirm button. */
+  alternateLabel?: string;
   destructive?: boolean;
   busy?: boolean;
   onConfirm: () => void;
+  onAlternate?: () => void;
   onCancel: () => void;
 }
 
@@ -23,9 +26,11 @@ export function ConfirmDialog({
   message,
   confirmLabel = 'Confirm',
   cancelLabel = 'Cancel',
+  alternateLabel,
   destructive = false,
   busy = false,
   onConfirm,
+  onAlternate,
   onCancel,
 }: ConfirmDialogProps) {
   const theme = useTheme();
@@ -38,22 +43,40 @@ export function ConfirmDialog({
           onPress={(event) => event.stopPropagation()}>
           <ThemedText type="subtitle">{title}</ThemedText>
           <ThemedText themeColor="textSecondary">{message}</ThemedText>
-          <View style={styles.actions}>
-            <Button
-              title={cancelLabel}
-              variant="ghost"
-              onPress={onCancel}
-              disabled={busy}
-              style={styles.flex}
-            />
-            <Button
-              title={confirmLabel}
-              variant={destructive ? 'danger' : 'primary'}
-              onPress={onConfirm}
-              loading={busy}
-              style={styles.flex}
-            />
-          </View>
+          {alternateLabel && onAlternate ? (
+            <View style={styles.actionsStack}>
+              <Button title={confirmLabel} onPress={onConfirm} loading={busy} />
+              <Button
+                title={alternateLabel}
+                variant="secondary"
+                onPress={onAlternate}
+                disabled={busy}
+              />
+              <Button
+                title={cancelLabel}
+                variant="ghost"
+                onPress={onCancel}
+                disabled={busy}
+              />
+            </View>
+          ) : (
+            <View style={styles.actions}>
+              <Button
+                title={cancelLabel}
+                variant="ghost"
+                onPress={onCancel}
+                disabled={busy}
+                style={styles.flex}
+              />
+              <Button
+                title={confirmLabel}
+                variant={destructive ? 'danger' : 'primary'}
+                onPress={onConfirm}
+                loading={busy}
+                style={styles.flex}
+              />
+            </View>
+          )}
         </Pressable>
       </Pressable>
     </Modal>
@@ -78,6 +101,10 @@ const styles = StyleSheet.create({
   },
   actions: {
     flexDirection: 'row',
+    gap: Spacing.two,
+    marginTop: Spacing.one,
+  },
+  actionsStack: {
     gap: Spacing.two,
     marginTop: Spacing.one,
   },
