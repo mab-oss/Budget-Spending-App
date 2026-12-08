@@ -73,7 +73,7 @@ git switch -c backend-mysql
 npm install
 ```
 
-### 8. Connect login and sign-up to the backend - browser test in progress
+### 8. Connect login and sign-up to the backend - done
 
 In the VS Code terminal (PowerShell), with the backend still running in the other window:
 
@@ -124,7 +124,7 @@ Result:
 - Problem: `npm run lint` showed 2 errors, `'Buffer' is not defined`, in the backend code.
 - Fix: Claude added the missing `Buffer` import to `backend/src/app.js` and `backend/src/auth.js`. The 7 backend tests still pass on the quick test database. Lint still needs to be run again.
 
-### 9. Tested the app in the browser - in progress
+### 9. Tested the app in the browser - done
 
 Two terminals run at the same time:
 
@@ -143,9 +143,9 @@ npm start
 - Fix: kept the first one running and used the second terminal for the backend.
 - Works: created an account on the sign-up page, set a $50 daily budget and reached the home page.
 - Works: `npm run lint` shows no errors, and `npm test` passes all 100 tests.
-- Still to check: stay signed in after a refresh, and log back in.
+- Works: logged out, logged back in to the same account, and stayed signed in after pressing F5.
 
-### 10. Save my work to GitHub - next
+### 10. Saved my work to GitHub - done
 
 ```powershell
 cd C:\Users\rmoor\Budget-Spending-App
@@ -154,4 +154,4 @@ git commit -m "Add MySQL backend and connect login and sign-up"
 git push -u origin backend-mysql
 ```
 
-Then open a pull request so the group can review it before it goes into `main`.
+Result: 28 files pushed to the `backend-mysql` branch. I opened [pull request #2](https://github.com/mab-oss/Budget-Spending-App/pull/2), which has no conflicts and is waiting for the group to review.
