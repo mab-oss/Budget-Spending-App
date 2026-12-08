@@ -6,6 +6,14 @@ describe('getEligibleRewardIds', () => {
     expect(getEligibleRewardIds(1, 'daily')).toEqual(['first-win']);
   });
 
+  it('unlocks the hot streak reward at three daily wins', () => {
+    expect(getEligibleRewardIds(3, 'daily')).toEqual(['first-win', 'hot-streak']);
+  });
+
+  it('unlocks every reward at thirty daily wins', () => {
+    expect(getEligibleRewardIds(30, 'daily')).toEqual(REWARD_CATALOG.map((reward) => reward.id));
+  });
+
   it('unlocks multiple rewards for a long daily streak', () => {
     expect(getEligibleRewardIds(7, 'daily')).toEqual([
       'first-win',

@@ -499,3 +499,46 @@ git add .
 git commit -m "Add backend code guide"
 git push
 ```
+
+### 24. Add win badges to the Rewards page - code written, browser test still to do
+
+I am adding four extras, one at a time: win badges, bills due on Home, a savings helper, and a spending by category chart.
+
+Prompt for opencode (written by Claude):
+
+```
+Show the win badges on the Rewards page. Most of the code already exists.
+Read src/components/reward-card.tsx, src/constants/rewards.ts,
+src/lib/rewards.ts, src/store/app-context.tsx
+and src/app/(app)/rewards.tsx first.
+
+1. On the Rewards page, add a "Win badges" section right below the points
+   balance card and above "Claim a reward".
+2. Under the title, say in small text: "Stay under budget to unlock these."
+3. Show every badge in REWARD_CATALOG with the existing RewardCard component.
+   Pass settings.periodType and streak.best from useApp. Do not pass
+   unlockedAt. The win streak alone decides what is unlocked.
+4. Match the spacing of the "Claim a reward" list. Nothing may overlap or be
+   cut off at 375px wide.
+5. Do not change the badge names, rules, codes, points, spins or claims,
+   and do not save anything new.
+6. Add tests for getEligibleRewardIds only if a best streak of 0, 1, 3, 7
+   or 30 daily wins is not tested yet.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 3 minutes. It reported no typecheck or lint errors and 150 of 150 tests passed.
+- Claude reviewed the code and found nothing to fix.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Show win badges on Rewards page"
+git push
+```
