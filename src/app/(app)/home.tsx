@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { AffordCard } from '@/components/afford-card';
+import { BillsDueCard } from '@/components/bills-due-card';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { LoadError } from '@/components/load-error';
@@ -202,6 +203,8 @@ export default function HomeScreen() {
           onPress={() => router.push('/checkin')}
         />
       </Card>
+
+      <BillsDueCard />
 
       <AffordCard />
 

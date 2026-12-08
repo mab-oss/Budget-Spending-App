@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { BillStatusPill } from '@/components/bill-status-pill';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ConfirmDialog } from '@/components/confirm-dialog';
@@ -14,7 +15,6 @@ import { SPENDING_CATEGORIES } from '@/constants/categories';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
-  billStatus,
   daysUntilDue,
   formatDueDate,
   formatDueDateInput,
@@ -637,42 +637,6 @@ function BillsManager() {
   );
 }
 
-function BillStatusPill({ days }: { days: number }) {
-  const theme = useTheme();
-  const status = billStatus(days);
-  const color =
-    status.tone === 'danger'
-      ? theme.danger
-      : status.tone === 'warning'
-        ? theme.warning
-        : theme.textSecondary;
-  const background =
-    status.tone === 'danger'
-      ? theme.dangerSoft
-      : status.tone === 'warning'
-        ? theme.warningSoft
-        : theme.backgroundSelected;
-
-  return (
-    <View style={[styles.statusPill, { backgroundColor: background }]}>
-      <Ionicons
-        name={
-          status.tone === 'danger'
-            ? 'alert-circle'
-            : status.tone === 'warning'
-              ? 'time'
-              : 'calendar-outline'
-        }
-        size={12}
-        color={color}
-      />
-      <ThemedText type="label" style={{ color }}>
-        {status.label}
-      </ThemedText>
-    </View>
-  );
-}
-
 function Field({
   label,
   error,
@@ -751,15 +715,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  statusPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 4,
-    borderRadius: Radius.pill,
-    alignSelf: 'flex-start',
   },
   rowGap: {
     flexDirection: 'row',

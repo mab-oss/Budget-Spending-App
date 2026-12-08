@@ -3,6 +3,23 @@
 Every instruction used to build the backend, in order. Newest step is at the bottom.
 Run commands in PowerShell on Windows.
 
+## Quick commands
+
+| What I want to do | Command |
+|---|---|
+| Start the backend | `cd C:\Users\rmoor\Budget-Spending-App\backend` then `npm start` |
+| Start the app | `cd C:\Users\rmoor\Budget-Spending-App` then `npm start` |
+| Stop either one | Ctrl + C |
+| Check the code | `npm run lint` and `npm test` in the main folder |
+| Test the backend | `npm run test:mysql` in the `backend` folder |
+| Save to GitHub | `git add .` then `git commit -m "what changed"` then `git push` |
+| See what is using port 3000 | `Get-Process -Id (Get-NetTCPConnection -LocalPort 3000 -State Listen).OwningProcess` |
+| Open opencode | `opencode` in the main folder |
+| New opencode session | `/new` |
+| See old opencode sessions | `/sessions` |
+| Close opencode | `/exit` |
+| Switch between Build and Plan | Shift + Tab (Build writes code, Plan answers questions) |
+
 ## December 8, 2026
 
 ### 1. Planned the backend - done
@@ -155,6 +172,14 @@ git push -u origin backend-mysql
 ```
 
 Result: 28 files pushed to the `backend-mysql` branch. I opened [pull request #2](https://github.com/mab-oss/Budget-Spending-App/pull/2), which has no conflicts and is waiting for the group to review.
+
+I also pushed the updated README and work log:
+
+```powershell
+git add .
+git commit -m "Update README and work log"
+git push
+```
 
 ### 11. Save budgets and spending to MySQL - done
 
@@ -500,7 +525,27 @@ git commit -m "Add backend code guide"
 git push
 ```
 
-### 24. Add win badges to the Rewards page - code written, browser test still to do
+I also used opencode in Plan mode to learn how the backend works, with these prompts:
+
+```
+Read backend/CODE-GUIDE.md and backend/src/app.js.
+Explain how checkBudget and getBudget work, step by step, in simple words.
+Do not change any files. Do not read backend/.env.
+```
+
+```
+Read backend/CODE-GUIDE.md, backend/src/app.js and backend/src/auth.js.
+Explain how signup and login work, step by step, in simple words.
+Do not change any files. Do not read backend/.env.
+```
+
+```
+Read backend/CODE-GUIDE.md, backend/src/app.js and backend/src/dates.js.
+Explain how payBill and nextDueDate work, step by step, in simple words.
+Do not change any files. Do not read backend/.env.
+```
+
+### 24. Added win badges to the Rewards page - done
 
 I am adding four extras, one at a time: win badges, bills due on Home, a savings helper, and a spending by category chart.
 
@@ -535,10 +580,57 @@ Result:
 
 - opencode (SubQ Savant 1.4 Free) built it in about 3 minutes. It reported no typecheck or lint errors and 150 of 150 tests passed.
 - Claude reviewed the code and found nothing to fix.
+- Browser test: the demo account Maya has First Win, Hot Streak and Week Warrior unlocked.
 
 ```powershell
 cd C:\Users\rmoor\Budget-Spending-App
 git add .
 git commit -m "Show win badges on Rewards page"
+git push
+```
+
+### 25. Add "Bills due soon" to the Home page - code written, browser test still to do
+
+Prompt for opencode (written by Claude):
+
+```
+Add a small "Bills due soon" card to the Home page.
+Read src/lib/bills-api.ts, src/lib/bills.ts, src/app/(app)/bills.tsx,
+src/components/afford-card.tsx and src/app/(app)/home.tsx first.
+
+1. Add a pure function to src/lib/bills.ts that returns the bills that are
+   overdue or due within the next 7 days, soonest first.
+2. Create src/components/bills-due-card.tsx. On Home, put it between the
+   "Spent today" card and "Can I afford this?".
+3. Show up to 3 bills, one line each: name, amount and status (Overdue,
+   Due today, Due in X days). Use daysUntilDue and billStatus from bills.ts.
+   If there are more than 3, add "+X more".
+4. Add a "View bills" link that opens the Bills page. Do not put pay, edit
+   or delete buttons here. Those stay on the Bills page.
+5. Load the bills with fetchBills each time Home comes into focus
+   (useFocusEffect), so it is correct after changes on the Bills page.
+6. Show nothing at all if no bills are due soon, while first loading, if
+   loading fails, or for demo accounts. Demo accounts make no API calls.
+7. If BillStatusPill is needed, move it from bills.tsx into its own file in
+   src/components and use it in both places. Do not copy it.
+8. Use the existing components, colors and font sizes. Long names must not
+   overlap or be cut off badly at 375px wide.
+9. Add tests for the new function: overdue, today, 7 days, 8 days, sorting.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 9 minutes. It reported no typecheck or lint errors and 155 of 155 tests passed.
+- Claude reviewed the code and found nothing to fix.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Show bills due soon on Home page"
 git push
 ```

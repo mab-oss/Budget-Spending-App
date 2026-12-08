@@ -1,6 +1,7 @@
 import type { Bill } from '../bills-api';
 import {
   billStatus,
+  billsDueSoon,
   daysUntilDue,
   formatDueDate,
   formatDueDateInput,
@@ -115,5 +116,57 @@ describe('sortBillsByDue', () => {
   it('breaks ties by title', () => {
     const bills = [bill('b', 'Zeta', '2026-12-10'), bill('a', 'Alpha', '2026-12-10')];
     expect(sortBillsByDue(bills).map((item) => item.title)).toEqual(['Alpha', 'Zeta']);
+  });
+});
+
+describe('billsDueSoon', () => {
+  const today = new Date(2026, 11, 8, 12);
+  const bill = (id: string, nextDue: string): Bill => ({
+    id,
+    title: id,
+    category: 'subscriptions',
+    amountCents: 1000,
+    frequency: 'monthly',
+    nextDue,
+    daysUntilDue: 0,
+  });
+
+  it('includes overdue bills', () => {
+    expect(billsDueSoon([bill('overdue', '2026-12-01')], today).map((item) => item.id)).toEqual([
+      'overdue',
+    ]);
+  });
+
+  it('includes bills due today', () => {
+    expect(billsDueSoon([bill('today', '2026-12-08')], today).map((item) => item.id)).toEqual([
+      'today',
+    ]);
+  });
+
+  it('includes bills due in 7 days', () => {
+    expect(billsDueSoon([bill('week', '2026-12-15')], today).map((item) => item.id)).toEqual([
+      'week',
+    ]);
+  });
+
+  it('leaves out bills due in 8 days or later', () => {
+    expect(billsDueSoon([bill('later', '2026-12-16')], today)).toEqual([]);
+  });
+
+  it('sorts soonest first and does not change the input', () => {
+    const bills = [
+      bill('week', '2026-12-15'),
+      bill('overdue', '2026-12-01'),
+      bill('today', '2026-12-08'),
+      bill('soon', '2026-12-10'),
+      bill('later', '2026-12-20'),
+    ];
+    expect(billsDueSoon(bills, today).map((item) => item.id)).toEqual([
+      'overdue',
+      'today',
+      'soon',
+      'week',
+    ]);
+    expect(bills.map((item) => item.id)).toEqual(['week', 'overdue', 'today', 'soon', 'later']);
   });
 });

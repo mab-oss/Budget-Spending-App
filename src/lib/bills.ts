@@ -81,3 +81,10 @@ export function sortBillsByDue(bills: Bill[]): Bill[] {
     (a, b) => a.nextDue.localeCompare(b.nextDue) || a.title.localeCompare(b.title),
   );
 }
+
+/** Bills that are overdue or due within the next 7 days, soonest first. */
+export function billsDueSoon(bills: Bill[], today: Date = new Date()): Bill[] {
+  return sortBillsByDue(
+    bills.filter((bill) => daysUntilDue(bill.nextDue, today) <= 7),
+  );
+}
