@@ -683,7 +683,7 @@ git commit -m "Add savings helper"
 git push
 ```
 
-### 27. Add a spending by category chart to the History page - code written, browser test still to do
+### 27. Added a spending by category chart to the History page - done
 
 Prompt for opencode (written by Claude):
 
@@ -727,5 +727,23 @@ Result:
 cd C:\Users\rmoor\Budget-Spending-App
 git add .
 git commit -m "Add spending by category chart"
+git push
+```
+
+### 28. Tested the app with real-life bills
+
+I added car insurance, heat, electricity, Amazon Prime and phone bills, then marked some as paid.
+
+- Works: "Bills due soon" shows 3 bills and "+1 more", and marks late bills as overdue.
+- Works: "Can I afford this?" counted the overdue $267 car insurance.
+- Works: the chart showed Utilities 76%, Subscriptions 20% and Groceries 4%.
+- Found a problem: paying a big monthly bill, like $232 for heat, puts a $50 daily budget over and ends the win streak. The group needs to decide if bills should count.
+- Claude fixed the wording on History: "Best logging streak" and "1 day in a row".
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npm run lint
+git add .
+git commit -m "Fix History wording and update work log"
 git push
 ```

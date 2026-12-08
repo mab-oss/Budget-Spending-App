@@ -84,13 +84,13 @@ export default function HistoryScreen() {
         </Card>
         <Card style={styles.statCard}>
           <ThemedText type="caption" themeColor="textSecondary">
-            Best streak
+            Best logging streak
           </ThemedText>
           <ThemedText type="subtitle" style={{ color: theme.warning }}>
             {loggingStreak.best}
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
-            days in a row
+            {loggingStreak.best === 1 ? 'day in a row' : 'days in a row'}
           </ThemedText>
         </Card>
       </View>
