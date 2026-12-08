@@ -15,7 +15,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { centsToInput, parseMoneyToCents } from '@/lib/money';
 import { useApp } from '@/store/app-context';
 import { useAuth } from '@/store/auth-context';
-import type { DemoUser, PeriodType, Settings } from '@/types';
+import type { AppUser, PeriodType, Settings } from '@/types';
 
 const PERIOD_OPTIONS: { label: string; value: PeriodType }[] = [
   { label: 'Daily', value: 'daily' },
@@ -35,7 +35,7 @@ export default function SettingsScreen() {
   return <SettingsForm settings={settings} user={currentUser} />;
 }
 
-function SettingsForm({ settings, user }: { settings: Settings; user: DemoUser }) {
+function SettingsForm({ settings, user }: { settings: Settings; user: AppUser }) {
   const theme = useTheme();
   const router = useRouter();
   const { logout } = useAuth();
@@ -59,8 +59,8 @@ function SettingsForm({ settings, user }: { settings: Settings; user: DemoUser }
     setTimeout(() => setSaved(false), 1800);
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout();
     router.replace('/login');
   };
 

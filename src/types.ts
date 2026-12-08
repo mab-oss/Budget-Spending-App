@@ -80,15 +80,19 @@ export interface QuestProgress {
   claims: RewardClaim[];
 }
 
-export interface DemoUser {
+/** The fields every signed-in user needs, whether they came from the backend or a demo account. */
+export interface AppUser {
   id: string;
   name: string;
   email: string;
-  password: string;
   initials: string;
   color: string;
   persona: string;
   periodType: PeriodType;
   budgetCents: number;
+}
+
+export interface DemoUser extends AppUser {
+  password: string;
   seedStatuses: SeedStatus[] | null;
 }

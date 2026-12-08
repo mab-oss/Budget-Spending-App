@@ -55,3 +55,21 @@ Join our community of developers creating universal apps.
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
 
+## Backend by Revon Moore
+
+A Node.js and MySQL backend for BudgetQuest, in the [`backend`](backend) folder.
+
+**Working and tested on MySQL (December 8, 2026):**
+
+- Accounts: sign up, log in and log out
+- Daily or weekly budgets and spending
+- Budget check before spending
+- Subscriptions and bills with next due dates
+- Savings goals
+
+**In progress:** the login and sign-up screens now use the backend. Creating an account works in the browser, and logging back in still needs to be checked. Budgets and spending still save in the browser.
+
+**My work:** planned the backend features, set up the MySQL database, ran the backend and its tests, and fixed setup problems. The backend code was written with Claude (AI), and the login and sign-up connection with opencode (SubQ Savant 1.4 Free).
+
+- [Setup and API guide](backend/README.md)
+- [Work log with every step](backend/WORKLOG.md)

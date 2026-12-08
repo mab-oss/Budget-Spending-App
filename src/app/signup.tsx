@@ -29,13 +29,10 @@ import { useAuth } from '@/store/auth-context';
 const webCursor =
   Platform.OS === 'web' ? ({ cursor: 'pointer' } as unknown as object) : undefined;
 
-const PROTOTYPE_NOTICE =
-  "Account creation isn't connected yet in this prototype — no account was created and nothing you typed was saved.";
-
 export default function SignUpScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { ready, currentUser } = useAuth();
+  const { ready, currentUser, signup } = useAuth();
 
   const [fullName, setFullName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -64,7 +61,7 @@ export default function SignUpScreen() {
     setErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     const nextErrors = validateSignupForm({
       fullName,
       dateOfBirth,
@@ -80,11 +77,24 @@ export default function SignUpScreen() {
 
     setBusy(true);
     setNotice(null);
-    // Prototype only: there is no backend, so nothing is sent or stored.
-    setTimeout(() => {
+    // Date of birth stays on the device: the backend does not store it.
+    const result = await signup({ fullName, email, password });
+    if (!result.ok) {
       setBusy(false);
-      setNotice(PROTOTYPE_NOTICE);
-    }, 700);
+      const message = result.error ?? 'Could not create your account.';
+      const lower = message.toLowerCase();
+      if (lower.includes('email')) {
+        setErrors((prev) => ({ ...prev, email: message }));
+      } else if (lower.includes('password')) {
+        setErrors((prev) => ({ ...prev, password: message }));
+      } else if (lower.includes('name')) {
+        setErrors((prev) => ({ ...prev, fullName: message }));
+      } else {
+        setNotice(message);
+      }
+      return;
+    }
+    router.replace('/');
   };
 
   const inputStyle = (field: SignupFieldName) => [
@@ -302,9 +312,9 @@ export default function SignUpScreen() {
             </View>
 
             {notice ? (
-              <Card tone="success" style={styles.notice}>
+              <Card tone="danger" style={styles.notice}>
                 <View style={styles.noticeRow}>
-                  <Ionicons name="information-circle" size={18} color={theme.success} />
+                  <Ionicons name="alert-circle" size={18} color={theme.danger} />
                   <ThemedText type="small" style={styles.grow}>
                     {notice}
                   </ThemedText>
@@ -333,11 +343,6 @@ export default function SignUpScreen() {
               </ThemedText>
             </Pressable>
           </View>
-
-          <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
-            Demo only — sign up does not create a real account. Your details are never
-            saved.
-          </ThemedText>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>

@@ -4,9 +4,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { DemoUser } from '@/types';
+import type { AppUser } from '@/types';
 
-export function UserChip({ user, onLogout }: { user: DemoUser; onLogout: () => void }) {
+export function UserChip({ user, onLogout }: { user: AppUser; onLogout: () => void }) {
   const theme = useTheme();
 
   return (

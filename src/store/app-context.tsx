@@ -38,10 +38,10 @@ import {
   upsertSpendingEntry,
 } from '@/storage/spending';
 import type {
+  AppUser,
   CategoryAmounts,
   Checkin,
   CheckinStatus,
-  DemoUser,
   PeriodType,
   QuestProgress,
   Settings,
@@ -117,7 +117,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function UserAppProvider({ user, children }: { user: DemoUser | null; children: ReactNode }) {
+function UserAppProvider({ user, children }: { user: AppUser | null; children: ReactNode }) {
   const userId = user?.id ?? null;
   const ready = true;
 

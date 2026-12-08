@@ -38,9 +38,10 @@ export default function LoginScreen() {
     return <Redirect href="/" />;
   }
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setBusy(true);
-    const result = login(email, password);
+    setError(null);
+    const result = await login(email, password);
     if (!result.ok) {
       setError(result.error ?? 'Could not sign in.');
       setBusy(false);
@@ -102,7 +103,7 @@ export default function LoginScreen() {
             <TextInput
               value={password}
               onChangeText={setPassword}
-              placeholder="demo123"
+              placeholder="Enter your password"
               placeholderTextColor={theme.textSecondary}
               secureTextEntry
               style={[
@@ -193,10 +194,6 @@ export default function LoginScreen() {
             </Pressable>
           ))}
         </View>
-
-        <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
-          Demo only — no real authentication. Data stays in this browser.
-        </ThemedText>
       </View>
     </ScrollView>
   );
