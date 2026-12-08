@@ -190,7 +190,7 @@ export default function SignUpScreen() {
             </ThemedText>
           </View>
 
-          <Card>
+          <Card style={styles.form}>
             <View style={styles.field}>
               <ThemedText type="label" themeColor="textSecondary">
                 Full name
@@ -377,6 +377,9 @@ const styles = StyleSheet.create({
   center: {
     textAlign: 'center',
   },
+  form: {
+    gap: Spacing.three,
+  },
   field: {
     gap: Spacing.one,
   },
@@ -398,6 +401,7 @@ const styles = StyleSheet.create({
   passwordInput: {
     flex: 1,
     minWidth: 0,
+    paddingHorizontal: Spacing.two,
   },
   eye: {
     padding: Spacing.one,

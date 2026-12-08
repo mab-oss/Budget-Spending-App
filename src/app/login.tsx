@@ -73,7 +73,7 @@ export default function LoginScreen() {
           </ThemedText>
         </View>
 
-        <Card>
+        <Card style={styles.form}>
           <View style={styles.field}>
             <ThemedText type="label" themeColor="textSecondary">
               Email
@@ -225,6 +225,9 @@ const styles = StyleSheet.create({
   },
   center: {
     textAlign: 'center',
+  },
+  form: {
+    gap: Spacing.three,
   },
   field: {
     gap: Spacing.one,

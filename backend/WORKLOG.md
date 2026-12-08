@@ -411,7 +411,7 @@ In the browser: press F12, then Ctrl + Shift + M, and set the width to 375.
 - Home, Bills, Savings, Rewards and Settings all fit. Nothing overlaps or is cut off.
 - Problem: the top menu took up four rows.
 - Fix: Claude moved the account name next to the logo on small screens, so the menu now takes three rows. Typecheck and lint pass, and I checked it in the browser.
-- Still to check: the eye icon on the sign-up page.
+- The eye icon on the sign-up page is now on the right side of the password boxes.
 
 ```powershell
 cd C:\Users\rmoor\Budget-Spending-App
@@ -472,5 +472,19 @@ Result:
 cd C:\Users\rmoor\Budget-Spending-App
 git add .
 git commit -m "Count staying under budget as a win"
+git push
+```
+
+### 22. Fixed the layout of three pages
+
+- Problem: at phone size, "Transportation" was cut off on the Log spending page.
+- Fix: Claude made the amount boxes narrower so the names fit.
+- Claude also added space between the boxes on the login and sign-up pages, and lined up the password text with the other boxes.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npm run lint
+git add .
+git commit -m "Fix spacing on login, sign-up and log spending pages"
 git push
 ```

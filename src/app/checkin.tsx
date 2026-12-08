@@ -330,10 +330,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.two,
-    minWidth: 116,
+    width: 124,
   },
   amountInput: {
     flex: 1,
+    minWidth: 0,
     minHeight: 40,
     fontSize: 15,
     fontWeight: '600',
