@@ -145,6 +145,7 @@ export default function SignUpScreen() {
           autoComplete="new-password"
           style={[
             styles.input,
+            styles.passwordInput,
             { color: theme.text, backgroundColor: 'transparent', borderColor: 'transparent' },
           ]}
           onSubmitEditing={
@@ -393,6 +394,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.two,
+  },
+  passwordInput: {
+    flex: 1,
+    minWidth: 0,
   },
   eye: {
     padding: Spacing.one,

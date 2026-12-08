@@ -65,9 +65,9 @@ A Node.js and MySQL backend for BudgetQuest, in the [`backend`](backend) folder.
 - Daily or weekly budgets and spending (connected to the app's screens)
 - Budget check before spending (connected to the app's screens)
 - Subscriptions and bills with next due dates (connected to the app's screens)
-- Savings goals
+- Savings goals (connected to the app's screens)
 
-**Next:** add a screen for savings goals. Points, spins and rewards still save in the browser.
+**Not done yet:** points, spins and rewards still save in the browser.
 
 **My work:** planned the backend features, set up the MySQL database, ran the backend and its tests, and fixed setup problems. The backend code was written with Claude (AI), and the app was connected to it with opencode (SubQ Savant 1.4 Free).
 

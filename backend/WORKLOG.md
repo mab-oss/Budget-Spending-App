@@ -280,7 +280,6 @@ Result:
 - opencode (SubQ Savant 1.4 Free) built the Bills page in about 9 minutes. It reported no typecheck or lint errors and 116 of 116 tests passed, including 16 new ones.
 - Claude read through the code and found no bugs that needed fixing.
 - Browser test: added Netflix for $15.49 a month and marked it as paid. The home page went from $12.00 to $27.49 spent, with $22.51 remaining.
-- Still to check: the top menu in a narrow window.
 
 ### 14. Pushed the Bills page to GitHub
 
@@ -343,5 +342,65 @@ Result:
 cd C:\Users\rmoor\Budget-Spending-App
 git add .
 git commit -m "Add Can I afford this to Home page"
+git push
+```
+
+### 17. Added the Savings page - done
+
+Prompt for opencode (written by Claude):
+
+```
+Add a Savings page for savings goals, using the existing backend.
+Read backend/README.md, the savings code in backend/src/app.js,
+src/lib/api.ts, src/lib/bills.ts, src/lib/bills-api.ts,
+src/app/(app)/bills.tsx, src/app/(app)/_layout.tsx
+and src/components/progress-bar.tsx first.
+
+1. Create src/lib/savings-api.ts for GET and POST /savings,
+   POST /savings/<id>/add and DELETE /savings/<id>.
+   Add ?today=YYYY-MM-DD to every call, the same way bills-api.ts does.
+2. Create src/app/(app)/savings.tsx and add "Savings" to the top menu
+   after Bills. Nothing may overlap or be cut off at 375px wide.
+3. At the top, show the total saved across all goals. Below that, list each
+   goal with its name, saved and target amounts, a progress bar, the percent
+   and the target date if it has one. At 100%, show "Goal reached!"
+4. The add form has name, target amount and an optional target date
+   (MM/DD/YYYY, today or later). Check the input and show clear errors.
+   The backend cannot edit goals, so do not add an edit button.
+5. Each goal has "Add money" and "Take out" buttons. Both open one small
+   amount form inside that goal's card. Send a negative amount for
+   "Take out". Do not let the user take out more than they saved.
+6. Say on the page that this only tracks savings, moves no real money and
+   does not change the spending budget.
+7. Delete asks for confirmation first.
+8. Show loading, empty and error states. Block double clicks while saving.
+   Demo accounts have no token, so show them "Sign up for an account to
+   track savings goals." and make no API calls.
+9. Match the Bills page: same components, colors, spacing and font sizes.
+   Reuse the date functions in src/lib/bills.ts instead of copying them.
+10. Add tests for any new functions.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 13 minutes. It reported no typecheck or lint errors and 139 of 139 tests passed.
+- Claude reviewed the code and fixed two things:
+  - Some percents were 1 too low, such as 28% for $29 of $100. Fixed in the app and the backend, with a new test.
+  - The eye icon on the sign-up page now sits on the right side of the password boxes.
+- After those fixes, lint shows no errors and all 140 tests pass.
+- Browser test: made a $100 laptop goal. Adding $29 showed 29%, taking out $50 was blocked, taking out $9 showed 20%, and adding $80 showed "Goal reached!"
+- Still to check: the pages at phone size (375px wide), and the eye icon on the sign-up page.
+
+### 18. Pushed the Savings page to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add Savings page"
 git push
 ```

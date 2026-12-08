@@ -239,7 +239,7 @@ function showGoal(row) {
     targetCents: row.target_cents,
     savedCents: row.saved_cents,
     targetDate: row.target_date,
-    percent: Math.min(100, Math.floor((row.saved_cents / row.target_cents) * 100)),
+    percent: Math.min(100, Math.floor((row.saved_cents * 100) / row.target_cents)),
   };
 }
 
