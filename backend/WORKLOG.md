@@ -1264,7 +1264,7 @@ Result:
 
 Pushed `bottom-menu`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
 
-### 37. Save rewards in MySQL - code written, browser test still to do
+### 37. Saved rewards in MySQL - done
 
 Claude changed the backend:
 
@@ -1325,13 +1325,69 @@ Result:
 
 - opencode (SubQ Savant 1.4 Free) connected the app. It reported no typecheck or lint errors and 193 of 193 tests passed.
 - Claude reviewed the code and found nothing to fix.
+- Problem: my first two $5 test entries went into today instead of Dec 10 and Dec 11, because I used "Edit today's entry". Fix: opened `http://localhost:8081/checkin?date=2026-12-10` and checked the page said "Thu, Dec 10" before saving.
+- Browser test: logging Dec 10, 11 and 12 gave a 3-day streak and a spin. The server picked 15 points, the wheel stopped on 15, and the balance showed 15 points.
+- Noticed for the polish pass: the prize wheel shows both "Done" and "Close" after a spin, and they do the same thing.
+
+Pushed `rewards-mysql`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
+
+### 38. Add a monthly summary to History - code written, browser test still to do
+
+```powershell
+git switch -c monthly-summary
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Add a "This month" summary card to the History page.
+Read src/lib/spending.ts, src/lib/bills.ts, src/lib/bills-api.ts,
+src/lib/wins.ts, src/store/app-context.tsx, src/components/bills-due-card.tsx
+and src/app/(app)/history.tsx first.
+
+1. Add a pure function monthlySummary(entries, checkins, payments, today)
+   to a new file src/lib/summary.ts. For the month that today is in, it
+   returns:
+   - spent this month (spending entries dated in this month)
+   - spent last month, and the difference
+   - days logged this month
+   - wins this month: win check-ins whose periodStart is in this month
+     (days for daily budgets, weeks for weekly budgets)
+   - bills paid this month (payments with paidOn in this month)
+2. On History, put the card at the top, above "Where your money went".
+   Title: the month and year, for example "December 2026".
+   Show 4 numbers in a 2 by 2 grid: Spent, Days logged, Days under budget
+   (or Weeks under budget), Bills paid.
+   Below the grid, one line: "$12.00 less than last month" in the success
+   color, "$12.00 more than last month" in the warning color, or "Same as
+   last month". If nothing was spent last month, show "First month
+   tracked" instead.
+3. Use spendingEntries and checkins from useApp. Load bill payments with
+   fetchPayments when History comes into focus, for real accounts only.
+   Demo accounts show $0.00 for bills paid and make no API calls. If the
+   payments fail to load, show "—" for bills paid and keep the rest.
+4. Add tests: entries in this month and last month, a month boundary,
+   daily and weekly wins, payments, and no data at all.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 3 minutes. It reported no typecheck or lint errors and 200 of 200 tests passed.
+- Claude reviewed the code. To avoid showing "Days logged" twice, Claude removed the all-time "Days logged" box from the top of History and renamed "Total logged" to "Total logged, all time". Typecheck passes.
 
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Rewards (points, spins, claims) in MySQL (in progress, step 37)
-- Monthly summary
+- Monthly summary (in progress, step 38)
 - First-time tips for new accounts
 - Polish pass: animations, app icon and splash screen, friendly empty screens, bigger money numbers
 - Run the app on my phone
