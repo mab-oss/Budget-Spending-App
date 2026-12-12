@@ -37,15 +37,22 @@ export default function RootLayout() {
 }
 
 /**
- * Keeps every screen below the phone's status bar (clock, Wi-Fi, battery).
- * The space is filled with the app's background color. On the web it is 0.
+ * Keeps every screen between the phone's status bar (clock, Wi-Fi, battery)
+ * and its bottom buttons. The space is filled with the app's background
+ * color. On the web both are 0.
  */
 function BelowStatusBar({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
 
   return (
-    <View style={{ flex: 1, paddingTop: insets.top, backgroundColor: theme.background }}>
+    <View
+      style={{
+        flex: 1,
+        paddingTop: insets.top,
+        paddingBottom: insets.bottom,
+        backgroundColor: theme.background,
+      }}>
       {children}
     </View>
   );

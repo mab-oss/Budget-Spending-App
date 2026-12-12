@@ -9,7 +9,6 @@ import {
   type TabTriggerSlotProps,
 } from 'expo-router/ui';
 import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Loading } from '@/components/loading';
 import { ThemedText } from '@/components/themed-text';
@@ -104,7 +103,6 @@ function TopNav({
 }: TabListProps & { narrow: boolean }) {
   const theme = useTheme();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
   const { currentUser, logout } = useAuth();
 
   const handleLogout = async () => {
@@ -143,7 +141,6 @@ function TopNav({
             {
               backgroundColor: theme.backgroundElement,
               borderTopColor: theme.border,
-              paddingBottom: insets.bottom,
             },
           ]}>
           <View style={styles.bottomItems}>{children}</View>
