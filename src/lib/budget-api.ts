@@ -92,7 +92,6 @@ export interface BudgetCheckResult {
   periodEnd: string;
   budgetCents: number;
   spentCents: number;
-  billsDueCents: number;
   leftToSpendCents: number;
   amountCents: number;
   leftAfterCents: number;

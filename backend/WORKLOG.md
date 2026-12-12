@@ -768,6 +768,72 @@ git switch main
 git pull
 ```
 
+### 30. Bills no longer count as spending - code written, browser test still to do
+
+My group did not answer, so I chose option A: bills are tracked on their own and never count against the budget or the win streak.
+
+Claude changed the backend:
+
+- `getBudget` no longer subtracts bills, so left to spend is budget minus spending.
+- `payBill` no longer adds spending. It moves the due date and saves the payment in a new `bill_payments` table.
+- New request `GET /api/bills/payments` lists every bill marked as paid, ready for a payment history page.
+- The 8 backend tests were updated and pass on the quick test database.
+
+```powershell
+git switch -c bills-not-spending
+cd C:\Users\rmoor\Budget-Spending-App\backend
+npm run db:setup
+npm run test:mysql
+npm start
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Bills no longer count as spending. The backend is already changed.
+Read backend/README.md, src/lib/budget-api.ts, src/lib/afford.ts,
+src/lib/__tests__/afford.test.ts, src/components/afford-card.tsx,
+src/lib/bills-api.ts, src/app/(app)/bills.tsx
+and src/components/confirm-dialog.tsx first.
+
+1. GET /budget and POST /budget/check no longer return billsDueCents.
+   Remove it from BudgetCheckResult, from computeAffordability and from
+   the "Can I afford this?" card, including the "Bills due" row.
+   Update the afford tests to match.
+2. POST /bills/<id>/pay now only takes dueDate. It moves the due date and
+   saves the payment to a history. It never adds spending.
+   Remove addToSpending from payBill in bills-api.ts.
+3. On the Bills page, "Mark as paid" opens a normal ConfirmDialog with one
+   "Mark as paid" button and Cancel. Message: "This moves the bill to its
+   next due date and saves it to your payment history. Bills don't count
+   against your spending budget. No real money is sent."
+   Do not call refresh() after paying, since spending does not change.
+4. Under the Bills page title, add this to the existing small text:
+   "Bills are tracked separately from your spending budget."
+5. If alternateLabel and onAlternate in confirm-dialog.tsx are no longer
+   used anywhere, remove them.
+6. Do not build a payment history page yet. Keep the "Bills due soon"
+   card as it is.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) updated the screens in under 2 minutes. It reported no typecheck or lint errors and 169 of 169 tests passed.
+- Problem: opencode first used a paid model (GPT-6.3 Astra) with no credits. Fix: typed `/models` and picked SubQ Savant 1.4 Free.
+- Claude reviewed the code and found nothing to fix.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Stop counting bills as spending and save payment history"
+git push -u origin bills-not-spending
+```
+
 ## Ideas for later
 
 My ideas, not started yet:

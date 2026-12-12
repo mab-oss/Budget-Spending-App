@@ -20,7 +20,6 @@ interface Answer {
   periodType: PeriodType;
   budgetCents: number;
   spentCents: number;
-  billsDueCents: number;
   amountCents: number;
   leftAfterCents: number;
   overByCents: number;
@@ -67,7 +66,7 @@ export function AffordCard() {
   const answer = lastAnswer?.key === checkKey ? lastAnswer : null;
   const errorMessage = error?.key === checkKey ? error.message : null;
 
-  // Bills can change on the Bills page, so leaving Home clears the answer too.
+  // Leaving Home clears the old answer.
   useFocusEffect(useCallback(() => () => setLastAnswer(null), []));
 
   const handleCheck = async () => {
@@ -99,7 +98,6 @@ export function AffordCard() {
           periodType: result.periodType,
           budgetCents: result.budgetCents,
           spentCents: result.spentCents,
-          billsDueCents: result.billsDueCents,
           amountCents: result.amountCents,
         });
       } else {
@@ -117,7 +115,6 @@ export function AffordCard() {
           periodType,
           budgetCents,
           spentCents: periodSpentCents,
-          billsDueCents: 0,
           amountCents,
         });
       }
@@ -231,9 +228,6 @@ export function AffordCard() {
             value={formatMoney(answer.budgetCents, currency)}
           />
           <MathRow label="Already spent" value={formatMoney(answer.spentCents, currency)} />
-          {answer.billsDueCents > 0 ? (
-            <MathRow label="Bills due" value={formatMoney(answer.billsDueCents, currency)} />
-          ) : null}
           <MathRow
             label="This purchase"
             value={formatMoney(answer.amountCents, currency)}

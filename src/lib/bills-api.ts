@@ -57,16 +57,12 @@ export async function deleteBill(id: string): Promise<void> {
 }
 
 /**
- * Marks a bill as paid. The backend moves it to the next due date, and adds it
- * to today's spending unless addToSpending is false (already logged).
+ * Marks a bill as paid. The backend moves it to its next due date and saves the
+ * payment to the bill's history. It never adds to spending.
  */
-export async function payBill(
-  id: string,
-  dueDate: string,
-  addToSpending: boolean,
-): Promise<Bill> {
+export async function payBill(id: string, dueDate: string): Promise<Bill> {
   return apiRequest<Bill>(withToday(`${billPath(id)}/pay`), {
     method: 'POST',
-    body: { dueDate, addToSpending },
+    body: { dueDate },
   });
 }

@@ -9,7 +9,7 @@ Example: you click **Check** in "Can I afford this?"
 1. `src/components/afford-card.tsx` (the screen) calls `checkBudget()` in `src/lib/budget-api.ts`.
 2. `src/lib/api.ts` sends the request to the backend with your login token.
 3. `handle()` in `backend/src/app.js` checks the token and finds the matching route.
-4. `checkBudget()` in `backend/src/app.js` asks MySQL for your budget, spending and bills, then does the math.
+4. `checkBudget()` in `backend/src/app.js` asks MySQL for your budget and spending, then does the math.
 5. The answer goes back to the screen as JSON.
 
 ## Backend files
@@ -41,7 +41,8 @@ Example: you click **Check** in "Can I afford this?"
 | | `saveSpending` | Saves one day, replacing what was there |
 | Bills | `listBills` | Lists bills, soonest first, with the monthly total |
 | | `createBill`, `updateBill`, `deleteBill` | Adds, edits and removes a bill |
-| | `payBill` | Moves the due date and can add the bill to today's spending |
+| | `payBill` | Moves the due date and saves the payment to the history |
+| | `listPayments` | Lists every bill marked as paid, newest first |
 | Savings | `listGoals`, `createGoal`, `deleteGoal` | Lists, adds and removes goals |
 | | `addToGoal` | Adds or takes out money, never below $0 |
 | Reset | `deleteSpending`, `deleteSettings` | Used by the reset buttons on the Settings page |
@@ -52,10 +53,10 @@ Example: you click **Check** in "Can I afford this?"
 **Left to spend** (`getBudget` in `app.js`)
 
 ```js
-leftToSpendCents: settings.budgetCents - spentCents - billsDueCents,
+leftToSpendCents: settings.budgetCents - spentCents,
 ```
 
-Budget minus what you spent minus unpaid bills due by the end of the day or week. Money is in cents to avoid rounding mistakes.
+Budget minus what you spent this day or week. Bills don't count, so paying a big bill never ends your win streak. Money is in cents to avoid rounding mistakes.
 
 **Keeping passwords safe** (`hashPassword` in `auth.js`)
 
@@ -99,6 +100,7 @@ A bill due on the 31st goes to February 28, then back to March 31.
 | `settings` | Each user's budget |
 | `spending` | Amount per user, day and category |
 | `bills` | Subscriptions and bills |
+| `bill_payments` | Every bill marked as paid |
 | `savings_goals` | Savings goals |
 
 Every other table has a `user_id` that links back to `users`.

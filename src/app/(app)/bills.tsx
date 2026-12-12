@@ -93,7 +93,7 @@ function DemoBillsNotice() {
 
 function BillsManager() {
   const theme = useTheme();
-  const { settings, refresh } = useApp();
+  const { settings } = useApp();
   const currency = settings?.currency ?? 'USD';
 
   const [data, setData] = useState<BillsResponse | null>(null);
@@ -224,7 +224,7 @@ function BillsManager() {
     }
   };
 
-  const handlePay = async (addToSpending: boolean) => {
+  const handlePay = async () => {
     const bill = payTarget;
     if (!bill || busy) {
       return;
@@ -232,15 +232,11 @@ function BillsManager() {
     setBusy(true);
     setActionError(null);
     try {
-      await payBill(bill.id, bill.nextDue, addToSpending);
+      await payBill(bill.id, bill.nextDue);
       setPayTarget(null);
       if (editingId === bill.id) {
         setFormOpen(false);
         setEditingId(null);
-      }
-      // The home page reads today's spending, so refresh it when we added some.
-      if (addToSpending) {
-        refresh();
       }
       reload();
     } catch (error) {
@@ -299,7 +295,8 @@ function BillsManager() {
         </ThemedText>
         <ThemedText type="heading">Bills</ThemedText>
         <ThemedText themeColor="textSecondary">
-          Subscriptions and bills, soonest first. Nothing here sends real money.
+          Subscriptions and bills, soonest first. Nothing here sends real money. Bills are
+          tracked separately from your spending budget.
         </ThemedText>
       </View>
 
@@ -596,19 +593,11 @@ function BillsManager() {
       <ConfirmDialog
         visible={payTarget !== null}
         title="Mark as paid?"
-        message={
-          payTarget
-            ? `No real money is sent. Add ${formatMoney(payTarget.amountCents, currency)} to today's spending, or only move the due date if you already logged it.`
-            : ''
-        }
-        confirmLabel="Add to today's spending"
-        alternateLabel="Only move the due date"
+        message="This moves the bill to its next due date and saves it to your payment history. Bills don't count against your spending budget. No real money is sent."
+        confirmLabel="Mark as paid"
         busy={busy}
         onConfirm={() => {
-          void handlePay(true);
-        }}
-        onAlternate={() => {
-          void handlePay(false);
+          void handlePay();
         }}
         onCancel={() => {
           if (!busy) {
