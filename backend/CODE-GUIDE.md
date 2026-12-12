@@ -53,7 +53,9 @@ Example: you click **Check** in "Can I afford this?"
 | | `awardSpins` | Gives earned spins after checking every day was logged |
 | | `spin` | Uses a spin, and the server picks the prize |
 | | `claim` | Spends points on a reward, only if there are enough |
-| Reset | `deleteSpending`, `deleteSettings` | Used by the reset buttons on the Settings page |
+| Payday | `getPayday` | Finds the next payday on or after today, the days left and the last payday |
+| | `savePayday`, `deletePayday` | Saves or removes when you get paid |
+| Reset | `deleteSpending`, `deleteSettings` | Used by the reset buttons on the Settings page. `deleteSettings` also removes the payday |
 | Every request | `handle` | Checks the login token and runs the right function |
 
 ## Important code
@@ -98,6 +100,7 @@ Math.min(dueDay, lastDay)
 ```
 
 A bill due on the 31st goes to February 28, then back to March 31.
+Payday uses the same rule, and `previousDueDate` in `dates.js` goes backwards for the last payday.
 
 ## MySQL tables
 
@@ -114,6 +117,7 @@ A bill due on the 31st goes to February 28, then back to March 31.
 | `reward_history` | Every spin result and claimed reward |
 | `profiles` | Each user's avatar and color theme |
 | `savings_goals` | Savings goals |
+| `paydays` | When each user gets paid (next payday and how often) |
 
 Every other table has a `user_id` that links back to `users`.
 

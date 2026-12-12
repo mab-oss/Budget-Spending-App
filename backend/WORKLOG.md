@@ -1559,7 +1559,7 @@ git commit -m "Keep screens above the phone's bottom buttons"
 git push -u origin phone-bottom-edge
 ```
 
-### 44. Splash screen - in progress
+### 44. Splash screen - done
 
 Shows the app icon on the app's background color while the app opens (light and dark mode).
 Claude added the `expo-splash-screen` plugin to `app.json`, using `assets/images/splash-icon.png`.
@@ -1568,6 +1568,49 @@ Claude added the `expo-splash-screen` plugin to `app.json`, using `assets/images
 git switch -c splash-screen
 npx expo install expo-splash-screen
 npx expo start --clear
+```
+
+Result: `expo-splash-screen` installed. Typecheck, lint and 206 of 206 tests pass. Pushed `splash-screen`, merged pull request #16, then ran `git switch main` and `git pull` (main is at 19b2e12). Expo Go may show its own loading screen, so the splash screen shows for sure once the app is installed as its own app.
+
+### 45. Payday countdown - done
+
+Home will show how many days until payday, with a bar for how far through the pay period you are. You set your payday in Settings.
+
+Backend (Claude):
+
+- New MySQL table `paydays` in `database/schema.sql`
+- `getPayday`, `savePayday`, `deletePayday` in `src/app.js`, with routes `GET`, `PUT` and `DELETE /api/payday`
+- Pay can be weekly, every 2 weeks (biweekly) or monthly. Monthly on the 31st uses the last day of short months.
+- Start over (`DELETE /api/settings`) also removes the payday
+- New test: `payday: countdown, rolls forward, start over clears it`. 12 of 12 backend tests pass on SQLite.
+
+```powershell
+git switch -c payday-countdown
+cd backend
+npm run db:setup
+npm run test:mysql
+```
+
+App screens (opencode, SubQ Savant 1.4 Free, Build mode, `/new`), with this prompt:
+
+> Add a payday countdown to the app. The backend is already done. (Full prompt: new `src/lib/payday-api.ts`, `src/lib/payday.ts` with `paydayHeadline` and `paydayProgress` plus tests, `src/components/payday-card.tsx` on Home after the Getting started card, and a Payday card in Settings after the Budget card with Weekly / Every 2 weeks / Monthly, a MM/DD/YYYY date, Save and Remove payday.)
+
+```powershell
+npm run typecheck
+npm run lint
+npm test
+```
+
+Result:
+
+- `npm run test:mysql`: 12 of 12 pass on MySQL, including the new payday test.
+- Typecheck and lint show no errors. 213 of 213 app tests pass (23 suites, 7 new).
+- On my phone: Settings > Payday, Every 2 weeks, next payday 12/23/2026. Home shows "Payday in 11 days", Dec 23, 2026, and "Day 3 of 14".
+
+```powershell
+git add .
+git commit -m "Add payday countdown"
+git push -u origin payday-countdown
 ```
 
 ## Ideas for later

@@ -38,13 +38,14 @@ For what each piece of code does, see [CODE-GUIDE.md](CODE-GUIDE.md).
 | 19 | App icon | #13 |
 | 20 | Runs on my Android phone with Expo Go; header below the status bar | #14 |
 | 21 | Screens stay above the phone's bottom buttons | #15 |
-| 22 | Splash screen | in progress |
+| 22 | Splash screen | #16 |
+| 23 | Payday countdown | in progress |
 
 ## Backend in numbers
 
-- 11 MySQL tables: users, sessions, settings, spending, savings_goals, bills, bill_payments, profiles, reward_balances, reward_spin_awards, reward_history
-- 11 backend tests, all passing
-- 206 app tests, all passing; typecheck and lint clean
+- 12 MySQL tables: users, sessions, settings, spending, savings_goals, bills, bill_payments, profiles, reward_balances, reward_spin_awards, reward_history, paydays
+- 12 backend tests, all passing
+- 213 app tests, all passing; typecheck and lint clean
 
 ## How I worked
 
@@ -60,4 +61,4 @@ The group didn't respond for a week, so from December 12 I merged my own pull re
 
 ## Ideas for later
 
-Category limits, payday countdown, export to a spreadsheet, bar code scanning, splash screen.
+Category limits (next), export to a spreadsheet, bar code scanning.

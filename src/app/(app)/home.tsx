@@ -12,6 +12,7 @@ import { LoadError } from '@/components/load-error';
 import { OverBudgetAlert } from '@/components/over-budget-alert';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
+import { PaydayCard } from '@/components/payday-card';
 import { PrizeWheel } from '@/components/prize-wheel';
 import { ProgressBar } from '@/components/progress-bar';
 import { SavingsReminderCard } from '@/components/savings-reminder-card';
@@ -242,6 +243,8 @@ export default function HomeScreen() {
         </Card>
 
         <GettingStartedCard />
+
+        <PaydayCard />
 
         <BillsDueCard />
 

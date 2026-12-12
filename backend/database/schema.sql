@@ -116,3 +116,13 @@ CREATE TABLE IF NOT EXISTS reward_history (
   created_at VARCHAR(30) NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+-- When each user gets paid. pay_day keeps the original day (like the 31st)
+-- for monthly pay. No row means no payday is set.
+CREATE TABLE IF NOT EXISTS paydays (
+  user_id CHAR(36) NOT NULL PRIMARY KEY,
+  next_payday DATE NOT NULL,
+  frequency VARCHAR(10) NOT NULL,
+  pay_day INT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);

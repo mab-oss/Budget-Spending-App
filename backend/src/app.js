@@ -3,13 +3,16 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 import { hashPassword, hashToken, newToken, passwordMatches } from './auth.js';
-import { addDays, daysBetween, getPeriod, isDateKey, localToday, nextDueDate } from './dates.js';
+import {
+  addDays, daysBetween, getPeriod, isDateKey, localToday, nextDueDate, previousDueDate,
+} from './dates.js';
 
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_CENTS = 100_000_000; // $1,000,000
 const MAX_BODY_BYTES = 100_000;
 const PERIOD_TYPES = ['daily', 'weekly'];
 const FREQUENCIES = ['weekly', 'monthly', 'yearly'];
+const PAY_FREQUENCIES = ['weekly', 'biweekly', 'monthly'];
 // Same list as SpendingCategory in the app's src/types.ts
 const CATEGORIES = [
   'rent', 'groceries', 'restaurants', 'transportation', 'utilities',
@@ -218,6 +221,51 @@ async function saveSettings(ctx) {
 
 async function deleteSettings({ db, user }) {
   await db.run('DELETE FROM settings WHERE user_id = ?', [user.id]);
+  await db.run('DELETE FROM paydays WHERE user_id = ?', [user.id]); // starting over clears payday too
+  return { ok: true };
+}
+
+// ---------- Payday ----------
+
+/**
+ * Shows the next payday on or after today, how many days are left,
+ * and the payday before it (for the progress bar).
+ */
+async function getPayday({ db, user, today }) {
+  const [row] = await db.all('SELECT * FROM paydays WHERE user_id = ?', [user.id]);
+  if (!row) return null;
+  let next = row.next_payday;
+  while (next < today) next = nextDueDate(next, row.frequency, row.pay_day);
+  const last = previousDueDate(next, row.frequency, row.pay_day);
+  return {
+    frequency: row.frequency,
+    nextPayday: next,
+    lastPayday: last,
+    daysUntil: daysBetween(today, next), // 0 = payday is today
+    periodDays: daysBetween(last, next),
+  };
+}
+
+async function savePayday(ctx) {
+  const { db, user, body, today } = ctx;
+  const frequency = oneOf(body.frequency, PAY_FREQUENCIES, 'frequency');
+  const nextPayday = dateKey(body.nextPayday, 'nextPayday');
+  if (Math.abs(daysBetween(today, nextPayday)) > 366) {
+    throw new ApiError(400, 'Pick a payday within a year of today.');
+  }
+  const values = [nextPayday, frequency, Number(nextPayday.slice(8)), user.id];
+  const changed = await db.run(
+    'UPDATE paydays SET next_payday = ?, frequency = ?, pay_day = ? WHERE user_id = ?',
+    values,
+  );
+  if (!changed) {
+    await db.run('INSERT INTO paydays (next_payday, frequency, pay_day, user_id) VALUES (?, ?, ?, ?)', values);
+  }
+  return getPayday(ctx);
+}
+
+async function deletePayday({ db, user }) {
+  await db.run('DELETE FROM paydays WHERE user_id = ?', [user.id]);
   return { ok: true };
 }
 
@@ -628,6 +676,9 @@ const PRIVATE_ROUTES = [
   ['GET', /^\/api\/settings$/, getSettings],
   ['PUT', /^\/api\/settings$/, saveSettings],
   ['DELETE', /^\/api\/settings$/, deleteSettings],
+  ['GET', /^\/api\/payday$/, getPayday],
+  ['PUT', /^\/api\/payday$/, savePayday],
+  ['DELETE', /^\/api\/payday$/, deletePayday],
   ['GET', /^\/api\/spending$/, listSpending],
   ['DELETE', /^\/api\/spending$/, deleteSpending],
   ['PUT', /^\/api\/spending\/([\d-]+)$/, saveSpending],
