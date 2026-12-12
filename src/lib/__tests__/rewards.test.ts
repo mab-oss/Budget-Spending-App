@@ -1,5 +1,11 @@
-import { getEligibleRewardIds, getNextReward, thresholdFor } from '../rewards';
+import {
+  getAlmostThereReward,
+  getEligibleRewardIds,
+  getNextReward,
+  thresholdFor,
+} from '../rewards';
 import { REWARD_CATALOG } from '@/constants/rewards';
+import type { PeriodType } from '@/types';
 
 describe('getEligibleRewardIds', () => {
   it('unlocks the first win reward at one win', () => {
@@ -39,6 +45,37 @@ describe('getNextReward', () => {
 
   it('returns null when every reward is unlocked', () => {
     expect(getNextReward(30, 'daily')).toBeNull();
+  });
+});
+
+describe('getAlmostThereReward', () => {
+  const summary = (current: number, best: number, periodType: PeriodType) => {
+    const result = getAlmostThereReward(current, best, periodType);
+    return result ? `${result.reward.id}:${result.winsNeeded}` : null;
+  };
+
+  it('is one win away', () => {
+    expect(summary(2, 2, 'daily')).toBe('hot-streak:1');
+  });
+
+  it('is two wins away', () => {
+    expect(summary(1, 1, 'daily')).toBe('hot-streak:2');
+  });
+
+  it('is three wins away', () => {
+    expect(summary(4, 4, 'daily')).toBe('week-warrior:3');
+  });
+
+  it('is null when every badge is unlocked', () => {
+    expect(summary(30, 30, 'daily')).toBeNull();
+  });
+
+  it('uses weekly thresholds', () => {
+    expect(summary(2, 2, 'weekly')).toBe('week-warrior:1');
+  });
+
+  it('counts from the current streak even when the best is higher', () => {
+    expect(summary(1, 3, 'daily')).toBe('week-warrior:6');
   });
 });
 
