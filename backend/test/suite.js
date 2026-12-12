@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+
+import { createApp } from '../src/app.js';
+import { getPeriod, isDateKey, nextDueDate } from '../src/dates.js';
+
+/** Starts the real backend on a spare port and calls it the way the app will. */
+export function runSuite(openDatabase) {
+  let db;
+  let server;
+  let base;
+  let token;
+
+  async function call(method, path, body, useToken = token) {
+    const url = new URL(base + path);
+    if (!url.searchParams.has('today')) url.searchParams.set('today', '2026-12-09'); // a Wednesday
+    const response = await fetch(url, {
+      method,
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${useToken}` },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    return { status: response.status, data: await response.json() };
+  }
+
+  before(async () => {
+    db = await openDatabase();
+    server = createApp(db, { corsOrigin: 'http://localhost:8081' });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${server.address().port}/api`;
+  });
+
+  after(async () => {
+    server?.closeAllConnections();
+    server?.close();
+    await db?.close();
+  });
+
+  test('dates: weeks, short months and leap years', () => {
+    assert.deepEqual(getPeriod('2026-12-09', 'weekly', 0), { start: '2026-12-06', end: '2026-12-12' });
+    assert.deepEqual(getPeriod('2026-12-06', 'weekly', 1), { start: '2026-11-30', end: '2026-12-06' });
+    assert.equal(nextDueDate('2027-01-31', 'monthly', 31), '2027-02-28');
+    assert.equal(nextDueDate('2027-02-28', 'monthly', 31), '2027-03-31');
+    assert.equal(nextDueDate('2026-12-15', 'monthly', 15), '2027-01-15');
+    assert.equal(nextDueDate('2028-02-29', 'yearly', 29), '2029-02-28');
+    assert.equal(isDateKey('2026-02-30'), false);
+  });
+
+  test('accounts: sign up, log in, reject bad input', async () => {
+    const person = { fullName: 'Test User', email: 'Test@Example.com', password: 'password1' };
+    assert.equal((await call('GET', '/me', undefined, '')).status, 401);
+    const created = await call('POST', '/auth/signup', person);
+    assert.equal(created.status, 200);
+    assert.equal((await call('POST', '/auth/signup', person)).status, 409);
+    assert.equal((await call('POST', '/auth/signup', { ...person, password: 'short' })).status, 400);
+    assert.equal((await call('POST', '/auth/login', { email: person.email, password: 'wrong' })).status, 401);
+    assert.equal((await call('POST', '/auth/login', '{bad json')).status, 400);
+    const login = await call('POST', '/auth/login', { email: 'test@example.com', password: 'password1' });
+    token = login.data.token;
+    assert.equal((await call('GET', '/me')).data.email, 'test@example.com');
+    const [row] = await db.all('SELECT password_hash FROM users');
+    assert.ok(!row.password_hash.includes('password1'));
+  });
+
+  test('budget: check before spending', async () => {
+    assert.equal((await call('GET', '/budget')).status, 409);
+    assert.equal((await call('PUT', '/settings', { periodType: 'weekly', budgetCents: -5 })).status, 400);
+    const saved = await call('PUT', '/settings', { periodType: 'weekly', budgetCents: 20000 });
+    assert.equal(saved.data.trackingStart, '2026-12-09');
+    await call('PUT', '/spending/2026-12-05', { amounts: { other: 9999 } }); // last week, not counted
+    await call('PUT', '/spending/2026-12-08', { amounts: { groceries: 100 } });
+    await call('PUT', '/spending/2026-12-08', { amounts: { groceries: 5000, restaurants: 1500 } });
+    const yes = await call('POST', '/budget/check', { amountCents: 13500 });
+    assert.equal(yes.data.spentCents, 6500);
+    assert.equal(yes.data.leftAfterCents, 0);
+    assert.equal(yes.data.withinBudget, true);
+    const no = await call('POST', '/budget/check', { amountCents: 13501 });
+    assert.equal(no.data.withinBudget, false);
+    assert.equal((await call('GET', '/spending')).data.length, 2);
+    assert.equal((await call('PUT', '/spending/2026-12-10', { amounts: { other: 1 } })).status, 400);
+    assert.equal((await call('PUT', '/spending/2026-12-08', { amounts: { candy: 1 } })).status, 400);
+    assert.equal((await call('GET', '/budget')).data.spentCents, 6500);
+  });
+
+  test('bills: due dates, paying once, budget impact', async () => {
+    const music = { title: 'Music', amountCents: 1200, frequency: 'monthly', nextDue: '2026-12-11' };
+    const bill = (await call('POST', '/bills', music)).data;
+    await call('POST', '/bills', {
+      title: 'Car insurance', category: 'transportation', amountCents: 60000, frequency: 'yearly', nextDue: '2027-03-01',
+    });
+    assert.equal(bill.daysUntilDue, 2);
+    const list = (await call('GET', '/bills')).data;
+    assert.equal(list.monthlyTotalCents, 6200);
+    assert.equal(list.bills[0].title, 'Music');
+    assert.equal((await call('GET', '/budget')).data.leftToSpendCents, 12300);
+
+    const pay = () => call('POST', `/bills/${bill.id}/pay`, { dueDate: '2026-12-11' });
+    const results = await Promise.all([pay(), pay()]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+    const budget = (await call('GET', '/budget')).data;
+    assert.equal(budget.billsDueCents, 0);
+    assert.equal(budget.spentCents, 7700);
+    assert.equal(budget.leftToSpendCents, 12300); // paying does not count the bill twice
+
+    const skip = await call('POST', `/bills/${bill.id}/pay`, { dueDate: '2027-01-11', addToSpending: false });
+    assert.equal(skip.data.nextDue, '2027-02-11');
+    assert.equal((await call('GET', '/budget')).data.spentCents, 7700);
+    const edited = await call('PUT', `/bills/${bill.id}`, { ...music, amountCents: 1500, nextDue: '2026-12-01' });
+    assert.equal(edited.data.daysUntilDue, -8);
+    assert.equal((await call('DELETE', `/bills/${bill.id}`)).status, 200);
+    assert.equal((await call('GET', '/bills')).data.bills.length, 1);
+  });
+
+  test('savings: add, withdraw, never below zero', async () => {
+    const goal = (await call('POST', '/savings', { title: 'Laptop', targetCents: 50000, targetDate: '2027-05-01' })).data;
+    assert.equal(goal.targetDate, '2027-05-01');
+    assert.equal((await call('POST', `/savings/${goal.id}/add`, { amountCents: 12500 })).data.percent, 25);
+    assert.equal((await call('POST', `/savings/${goal.id}/add`, { amountCents: -2500 })).data.savedCents, 10000);
+    assert.equal((await call('POST', `/savings/${goal.id}/add`, { amountCents: -10001 })).status, 400);
+    assert.equal((await call('GET', '/savings')).data[0].savedCents, 10000);
+  });
+
+  test('privacy: another user cannot see or change your data', async () => {
+    const other = (await call('POST', '/auth/signup', {
+      fullName: 'Other', email: 'other@example.com', password: 'password2',
+    })).data.token;
+    const goal = (await call('GET', '/savings')).data[0];
+    const bill = (await call('GET', '/bills')).data.bills[0];
+    assert.deepEqual((await call('GET', '/savings', undefined, other)).data, []);
+    assert.deepEqual((await call('GET', '/spending', undefined, other)).data, []);
+    assert.equal((await call('POST', `/savings/${goal.id}/add`, { amountCents: 1 }, other)).status, 404);
+    assert.equal((await call('POST', `/bills/${bill.id}/pay`, { dueDate: bill.nextDue }, other)).status, 404);
+    assert.equal((await call('DELETE', `/bills/${bill.id}`, undefined, other)).status, 404);
+  });
+
+  test('reset: deletes only your own spending and budget', async () => {
+    const person = { fullName: 'Third', email: 'third@example.com', password: 'password3' };
+    const third = (await call('POST', '/auth/signup', person)).data.token;
+    await call('PUT', '/settings', { periodType: 'daily', budgetCents: 1000 }, third);
+    await call('PUT', '/spending/2026-12-09', { amounts: { other: 500 } }, third);
+    assert.equal((await call('DELETE', '/spending', undefined, third)).status, 200);
+    assert.deepEqual((await call('GET', '/spending', undefined, third)).data, []);
+    assert.equal((await call('GET', '/settings', undefined, third)).data.budgetCents, 1000);
+    assert.equal((await call('DELETE', '/settings', undefined, third)).status, 200);
+    assert.equal((await call('GET', '/settings', undefined, third)).data, null);
+    assert.ok((await call('GET', '/spending')).data.length > 0);
+    assert.equal((await call('GET', '/settings')).data.budgetCents, 20000);
+  });
+
+  test('log out ends the session', async () => {
+    assert.equal((await call('POST', '/auth/logout')).status, 200);
+    assert.equal((await call('GET', '/me')).status, 401);
+  });
+}

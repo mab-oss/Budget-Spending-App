@@ -3,8 +3,11 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { AffordCard } from '@/components/afford-card';
+import { BillsDueCard } from '@/components/bills-due-card';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
 import { PrizeWheel } from '@/components/prize-wheel';
@@ -37,11 +40,14 @@ export default function HomeScreen() {
     todayEntry,
     todayTotalCents,
     loggingStreak,
+    streak,
     quest,
     spendingEntries,
     notice,
     clearNotice,
     spinWheel,
+    loadError,
+    retryLoad,
   } = useApp();
 
   const [wheelOpenedByUser, setWheelOpenedByUser] = useState(false);
@@ -63,7 +69,11 @@ export default function HomeScreen() {
   };
 
   if (!ready || !settings || !currentPeriod) {
-    return <Loading label="Loading your quest..." />;
+    return loadError ? (
+      <LoadError message={loadError} onRetry={retryLoad} />
+    ) : (
+      <Loading label="Loading your quest..." />
+    );
   }
 
   const currency = settings.currency;
@@ -82,6 +92,15 @@ export default function HomeScreen() {
   );
   const nextRewardProgress =
     FIRST_REWARD.costPoints > 0 ? Math.min(1, quest.points / FIRST_REWARD.costPoints) : 1;
+  const loggingUnit = loggingStreak.current === 1 ? 'day in a row' : 'days in a row';
+  const winUnit =
+    settings.periodType === 'weekly'
+      ? streak.current === 1
+        ? 'week under budget'
+        : 'weeks under budget'
+      : streak.current === 1
+        ? 'day under budget'
+        : 'days under budget';
 
   return (
     <Page>
@@ -185,6 +204,10 @@ export default function HomeScreen() {
         />
       </Card>
 
+      <BillsDueCard />
+
+      <AffordCard />
+
       {quest.spinsAvailable > 0 ? (
         <Card tone="warning" style={styles.cardStack}>
           <View style={styles.rewardHeader}>
@@ -218,18 +241,24 @@ export default function HomeScreen() {
             {loggingStreak.current}
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
-            days in a row
+            {loggingUnit}
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            Best: {loggingStreak.best}
           </ThemedText>
         </Card>
         <Card style={styles.statCard}>
           <ThemedText type="caption" themeColor="textSecondary">
-            Best streak
+            Win streak
           </ThemedText>
           <ThemedText type="subtitle" style={{ color: theme.primary }}>
-            {loggingStreak.best}
+            {streak.current}
           </ThemedText>
           <ThemedText type="caption" themeColor="textSecondary">
-            personal record
+            {winUnit}
+          </ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            Best: {streak.best}
           </ThemedText>
         </Card>
       </View>

@@ -55,3 +55,24 @@ Join our community of developers creating universal apps.
 - [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
 - [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
 
+## Backend by Revon Moore
+
+A Node.js and MySQL backend for BudgetQuest, in the [`backend`](backend) folder.
+
+**Working and tested on MySQL (December 8, 2026):**
+
+- Accounts: sign up, log in and log out (connected to the app's screens)
+- Daily or weekly budgets and spending (connected to the app's screens)
+- Budget check before spending (connected to the app's screens)
+- Subscriptions and bills with next due dates (connected to the app's screens)
+- Savings goals (connected to the app's screens)
+- Win streak: each day or week you log spending and stay within budget counts as a win, and wins unlock badges
+- Extras: bills due soon on the Home page, a weekly savings helper, and a spending by category chart
+
+**Not done yet:** points, spins and rewards still save in the browser.
+
+**My work:** planned the backend features, set up the MySQL database, ran the backend and its tests, and fixed setup problems. The backend code was written with Claude (AI), and the app was connected to it with opencode (SubQ Savant 1.4 Free).
+
+- [Setup and API guide](backend/README.md)
+- [Code guide: what each part does](backend/CODE-GUIDE.md)
+- [Work log with every step](backend/WORKLOG.md)

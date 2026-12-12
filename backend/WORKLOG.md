@@ -1,0 +1,794 @@
+# Backend work log - Revon Moore
+
+Every instruction used to build the backend, in order. Newest step is at the bottom.
+Run commands in PowerShell on Windows.
+
+## Quick commands
+
+| What I want to do | Command |
+|---|---|
+| Start the backend | `cd C:\Users\rmoor\Budget-Spending-App\backend` then `npm start` |
+| Start the app | `cd C:\Users\rmoor\Budget-Spending-App` then `npm start` |
+| Stop either one | Ctrl + C |
+| Check the code | `npm run lint` and `npm test` in the main folder |
+| Test the backend | `npm run test:mysql` in the `backend` folder |
+| Save to GitHub | `git add .` then `git commit -m "what changed"` then `git push` |
+| See what is using port 3000 | `Get-Process -Id (Get-NetTCPConnection -LocalPort 3000 -State Listen).OwningProcess` |
+| Open opencode | `opencode` in the main folder |
+| New opencode session | `/new` |
+| See old opencode sessions | `/sessions` |
+| Close opencode | `/exit` |
+| Switch between Build and Plan | Shift + Tab (Build writes code, Plan answers questions) |
+
+## December 8, 2026
+
+### 1. Planned the backend - done
+
+Instructions I gave Claude:
+
+- Build the backend for our group's budget app, using the GitHub repo and zip file.
+- Use MySQL for the database, with opencode and VS Code.
+- Let users save money and check their budget before spending.
+- Let users manage subscriptions and see the next due payments and bills.
+- Example apps: Hunter Vault and Rocket Money.
+
+Result: Claude wrote the code in the `backend` folder.
+
+### 2. Got the group's latest code - done
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git pull
+```
+
+### 3. Installed the backend and made the settings file - done
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App\backend
+npm install
+Copy-Item .env.example .env
+code .env
+```
+
+### 4. Created the MySQL database - done
+
+```powershell
+npm run db:setup
+```
+
+- Problem: `Access denied for user 'root'@'localhost' (using password: NO)`
+- Cause: `DB_PASSWORD` in `.env` was blank.
+- Fix: added the MySQL password, saved the file and ran the command again.
+- Result: `Database "budgetquest" is ready.`
+
+### 5. Tested the backend on MySQL - done
+
+```powershell
+npm run test:mysql
+```
+
+Result: 7 passed, 0 failed.
+
+### 6. Started the backend - done
+
+```powershell
+npm start
+```
+
+- Problem: the browser said `localhost refused to connect`.
+- Cause: the backend was not running yet.
+- Fix: ran `npm start` and left the window open.
+- Result: http://localhost:3000/api/health shows `{"ok":true,"database":"connected"}`
+
+### 7. Made a branch for my work - done
+
+In a second PowerShell window:
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git switch -c backend-mysql
+npm install
+```
+
+### 8. Connect login and sign-up to the backend - done
+
+In the VS Code terminal (PowerShell), with the backend still running in the other window:
+
+```powershell
+opencode
+```
+
+I typed this into opencode (model: SubQ Savant 1.4 Free). It took about 11 minutes.
+
+```
+Connect login, sign-up and logout to the backend in the backend folder
+```
+
+The full plan, written by Claude:
+
+```
+Connect login, sign-up and logout to the backend in the backend folder.
+Read backend/README.md, src/store/auth-context.tsx, src/app/login.tsx,
+src/app/signup.tsx and src/types.ts first.
+
+1. Create src/lib/api.ts, a small fetch helper for http://localhost:3000/api.
+   It sends the saved token as "Authorization: Bearer <token>" and throws
+   the backend's "error" message when a request fails. If the backend
+   can't be reached, the message is "Cannot reach the server."
+2. In auth-context.tsx, add an async signup, and make login and logout async
+   using the API. Save the token with the helpers in src/storage/storage.ts.
+   On page load, use GET /me to restore the user, and keep ready false until
+   that finishes. Only delete the token if /me returns 401.
+3. Keep the three demo account buttons working in the browser as they do now.
+   Typing a demo email and password should also still work.
+4. Real users need the same fields the screens use now (initials, color,
+   periodType and so on). Never save their password in the browser.
+5. signup.tsx must create a real account, sign the user in and go to "/".
+   Show backend errors on the form. Do not send date of birth.
+   Remove text on both screens that says nothing is stored or that
+   there is no real authentication.
+
+Do not change the backend folder, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode added `src/lib/api.ts` and updated the login, sign-up and logout code.
+- Claude reviewed the changes against the plan and ran the typecheck: no errors.
+- Problem: `npm run lint` showed 2 errors, `'Buffer' is not defined`, in the backend code.
+- Fix: Claude added the missing `Buffer` import to `backend/src/app.js` and `backend/src/auth.js`. The 7 backend tests still pass on the quick test database. Lint still needs to be run again.
+
+### 9. Tested the app in the browser - done
+
+Two terminals run at the same time:
+
+```powershell
+# Terminal 1: the app (http://localhost:8081)
+cd C:\Users\rmoor\Budget-Spending-App
+npm start
+
+# Terminal 2: the backend (http://localhost:3000)
+cd C:\Users\rmoor\Budget-Spending-App\backend
+npm start
+```
+
+- Problem: `npm run web` failed with `EADDRINUSE` on port 8081.
+- Cause: the app was already running in the other terminal.
+- Fix: kept the first one running and used the second terminal for the backend.
+- Works: created an account on the sign-up page, set a $50 daily budget and reached the home page.
+- Works: `npm run lint` shows no errors, and `npm test` passes all 100 tests.
+- Works: logged out, logged back in to the same account, and stayed signed in after pressing F5.
+
+### 10. Saved my work to GitHub - done
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add MySQL backend and connect login and sign-up"
+git push -u origin backend-mysql
+```
+
+Result: 28 files pushed to the `backend-mysql` branch. I opened [pull request #2](https://github.com/mab-oss/Budget-Spending-App/pull/2), which has no conflicts and is waiting for the group to review.
+
+I also pushed the updated README and work log:
+
+```powershell
+git add .
+git commit -m "Update README and work log"
+git push
+```
+
+### 11. Save budgets and spending to MySQL - done
+
+Claude added two backend endpoints for the reset buttons on the Settings page: `DELETE /api/spending` and `DELETE /api/settings`. There are now 8 backend tests.
+
+Restart the backend so it uses the new code:
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App\backend
+npm run test:mysql
+npm start
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Save budgets and spending to the backend for real accounts.
+Read backend/README.md, src/lib/api.ts, src/store/app-context.tsx,
+src/store/auth-context.tsx, src/storage/session.ts and src/types.ts first.
+
+1. A real account is one signed in with a token (loadSessionToken).
+   For real accounts, settings and spending entries come from the API
+   and are kept in React state, not in localStorage.
+   Demo accounts must keep working in the browser exactly as they do now.
+2. Put the API calls in a new file, src/lib/budget-api.ts. Add
+   ?today=YYYY-MM-DD to every call, using toDateKey(new Date()).
+   Use GET, PUT and DELETE /settings, GET and DELETE /spending,
+   and PUT /spending/<date>.
+   PUT /settings needs all fields, so merge changes with current settings.
+   API spending has no id, createdAt or updatedAt. Use dateKey as the id
+   and the current time for the two dates.
+3. In app-context.tsx, load settings and spending when a real user signs in.
+   Keep ready false until both have loaded.
+   If loading fails, show the error message and a "Try again" button.
+   Never send the user to onboarding because of a failed load.
+4. Make completeOnboarding, updateSettings, saveSpendingEntry, resetProgress
+   and resetAll async. Change the screen data only after the API call works.
+   resetProgress deletes spending. resetAll deletes spending, then settings.
+5. In onboarding.tsx, checkin.tsx and settings.tsx, wait for the save before
+   changing pages or showing "Saved." Show the error message if it fails.
+   Block double clicks while saving.
+6. Streaks, spins, points and rewards stay in localStorage, but must be
+   calculated from the spending loaded from the API.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- All 8 backend tests pass on MySQL.
+- Problem: `npm start` failed with `EADDRINUSE` on port 3000.
+- Cause: an older copy of the backend was still running.
+- Fix: stopped the old copy, then ran `npm start` again. This command finds and stops whatever is using port 3000:
+
+```powershell
+Stop-Process -Id (Get-NetTCPConnection -LocalPort 3000 -State Listen).OwningProcess -Force
+```
+
+- opencode (SubQ Savant 1.4 Free) connected budgets and spending to the backend in about 15 minutes. It reported no typecheck or lint errors and 100 of 100 tests passed.
+- Claude reviewed the code and fixed three things:
+  - Accounts with no budget now go to the setup page instead of loading forever.
+  - The account type is checked once per sign-in, so another tab cannot change it.
+  - Removed the old "Saved on this device only" text.
+- After those fixes, typecheck and lint show no errors and all 100 tests pass.
+- Browser test: set a $50 daily budget and logged $12 of groceries. Then I logged in from an InPrivate window and saw the same $12 spent and $38 remaining, so the data comes from MySQL.
+
+### 12. Pushed budgets and spending to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Save budgets and spending to MySQL"
+git push
+```
+
+### 13. Added the Bills page - done
+
+I am building the three missing screens, one at a time: bills, the budget check, then savings goals.
+
+Prompt for opencode (written by Claude):
+
+```
+Add a Bills page for subscriptions and bills, using the existing backend.
+Read backend/README.md, the bills code in backend/src/app.js,
+src/lib/api.ts, src/lib/budget-api.ts, src/app/(app)/_layout.tsx,
+src/app/(app)/settings.tsx and src/store/app-context.tsx first.
+
+1. Create src/lib/bills-api.ts for GET, POST, PUT and DELETE /bills and
+   POST /bills/<id>/pay. Add ?today=YYYY-MM-DD to every call, the same way
+   budget-api.ts does.
+2. Create src/app/(app)/bills.tsx and add "Bills" to the top menu after Home.
+   Let the menu links wrap so nothing overlaps or is cut off at 375px wide.
+3. At the top, show the monthly total and the next bill due. Below that,
+   list all bills, soonest first. Each one shows its name, amount, how often,
+   due date and status: Overdue, Due today, or Due in X days.
+4. Add and edit use one form: name, amount, category, weekly/monthly/yearly,
+   and next due date (MM/DD/YYYY). Check the input and show clear errors.
+5. "Mark as paid" opens a ConfirmDialog with two choices: add it to today's
+   spending, or only move the due date because it was already logged.
+   Say that no real money is sent. Send the bill's nextDue as dueDate.
+   After paying, reload the bills. If spending was added, also call
+   refresh() from useApp so the home page is correct.
+6. Delete asks for confirmation first, and says this does not cancel the
+   real subscription.
+7. Show loading, empty and error states. Block double clicks while saving.
+   Demo accounts have no token, so show them "Sign up for an account to
+   track bills." and make no API calls.
+8. Use the existing components, colors and font sizes so it matches the
+   other pages.
+9. Add tests for any new date or status functions.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built the Bills page in about 9 minutes. It reported no typecheck or lint errors and 116 of 116 tests passed, including 16 new ones.
+- Claude read through the code and found no bugs that needed fixing.
+- Browser test: added Netflix for $15.49 a month and marked it as paid. The home page went from $12.00 to $27.49 spent, with $22.51 remaining.
+
+### 14. Pushed the Bills page to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add Bills page"
+git push
+```
+
+### 15. Added "Can I afford this?" to the Home page - done
+
+Prompt for opencode (written by Claude):
+
+```
+Add a "Can I afford this?" box to the Home page, using the existing backend.
+Read backend/README.md, getBudget and checkBudget in backend/src/app.js,
+src/lib/budget-api.ts, src/app/(app)/home.tsx, src/app/(app)/bills.tsx
+and src/store/app-context.tsx first.
+
+1. Add checkBudget(amountCents) to src/lib/budget-api.ts. It calls
+   POST /budget/check with ?today=YYYY-MM-DD like the other calls there.
+2. Create src/components/afford-card.tsx and show it on Home right below
+   the "Spent today" card. It has one amount box and a "Check" button.
+3. Show the answer in the same card:
+   - Within budget: "Yes, this fits your budget." and how much is left after.
+   - Over budget: "Not right now." and how much it goes over by.
+   Below that, show the math in small text: budget, already spent,
+   bills due (hide it if $0), and this purchase.
+   Say "today" for daily budgets and "this week" for weekly budgets.
+4. Checking never saves spending. Clear the old answer when the amount,
+   the budget or the logged spending changes.
+5. Show an error if the amount is empty, zero or not a number, or if the
+   backend can't be reached. Block double clicks while checking.
+6. Demo accounts have no token, so do the same math in the browser from
+   their budget and spending, with no bills and no API calls.
+7. Use the existing components, colors and font sizes. Nothing may overlap
+   or be cut off at 375px wide.
+8. Put the math for the answer in a small function and add tests for
+   under budget, exactly on budget and over budget.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 7 minutes. It reported no typecheck or lint errors and 119 of 119 tests passed.
+- Claude reviewed the code and fixed two things:
+  - The old answer now clears when you leave the Home page or switch between daily and weekly, because the bills or budget may have changed.
+  - The amount box can now shrink to fit a phone screen.
+- After those fixes, lint shows no errors and all 119 tests pass.
+- Browser test: with a $50 budget, $47.49 spent and a $10 bill due today, checking a $20 purchase said "Not right now" and $27.49 over budget, which is correct.
+
+### 16. Pushed "Can I afford this?" to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add Can I afford this to Home page"
+git push
+```
+
+### 17. Added the Savings page - done
+
+Prompt for opencode (written by Claude):
+
+```
+Add a Savings page for savings goals, using the existing backend.
+Read backend/README.md, the savings code in backend/src/app.js,
+src/lib/api.ts, src/lib/bills.ts, src/lib/bills-api.ts,
+src/app/(app)/bills.tsx, src/app/(app)/_layout.tsx
+and src/components/progress-bar.tsx first.
+
+1. Create src/lib/savings-api.ts for GET and POST /savings,
+   POST /savings/<id>/add and DELETE /savings/<id>.
+   Add ?today=YYYY-MM-DD to every call, the same way bills-api.ts does.
+2. Create src/app/(app)/savings.tsx and add "Savings" to the top menu
+   after Bills. Nothing may overlap or be cut off at 375px wide.
+3. At the top, show the total saved across all goals. Below that, list each
+   goal with its name, saved and target amounts, a progress bar, the percent
+   and the target date if it has one. At 100%, show "Goal reached!"
+4. The add form has name, target amount and an optional target date
+   (MM/DD/YYYY, today or later). Check the input and show clear errors.
+   The backend cannot edit goals, so do not add an edit button.
+5. Each goal has "Add money" and "Take out" buttons. Both open one small
+   amount form inside that goal's card. Send a negative amount for
+   "Take out". Do not let the user take out more than they saved.
+6. Say on the page that this only tracks savings, moves no real money and
+   does not change the spending budget.
+7. Delete asks for confirmation first.
+8. Show loading, empty and error states. Block double clicks while saving.
+   Demo accounts have no token, so show them "Sign up for an account to
+   track savings goals." and make no API calls.
+9. Match the Bills page: same components, colors, spacing and font sizes.
+   Reuse the date functions in src/lib/bills.ts instead of copying them.
+10. Add tests for any new functions.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 13 minutes. It reported no typecheck or lint errors and 139 of 139 tests passed.
+- Claude reviewed the code and fixed two things:
+  - Some percents were 1 too low, such as 28% for $29 of $100. Fixed in the app and the backend, with a new test.
+  - The eye icon on the sign-up page now sits on the right side of the password boxes.
+- After those fixes, lint shows no errors and all 140 tests pass.
+- Browser test: made a $100 laptop goal. Adding $29 showed 29%, taking out $50 was blocked, taking out $9 showed 20%, and adding $80 showed "Goal reached!"
+
+### 18. Pushed the Savings page to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add Savings page"
+git push
+```
+
+### 19. Checked the app at phone size
+
+In the browser: press F12, then Ctrl + Shift + M, and set the width to 375.
+
+- Home, Bills, Savings, Rewards and Settings all fit. Nothing overlaps or is cut off.
+- Problem: the top menu took up four rows.
+- Fix: Claude moved the account name next to the logo on small screens, so the menu now takes three rows. Typecheck and lint pass, and I checked it in the browser.
+- The eye icon on the sign-up page is now on the right side of the password boxes.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npm run lint
+git add .
+git commit -m "Make the top menu smaller on phones"
+git push
+```
+
+### 20. Made staying under budget count as a win - done
+
+Prompt for opencode (written by Claude):
+
+```
+Make staying under budget count as a win, as our proposal describes.
+Read src/store/app-context.tsx, src/lib/streak.ts, src/lib/periods.ts,
+src/lib/spending.ts, src/storage/seed.ts, src/types.ts
+and src/app/(app)/home.tsx first.
+
+1. Create src/lib/wins.ts with a pure function that takes the spending
+   entries, the stored check-ins and the settings, and returns Checkin[]:
+   - Group the spending by period (day or week) with getPeriodForDate.
+   - A period with logged spending is a win if its total is at or under the
+     current budget. Otherwise it is a loss.
+   - Keep stored check-ins of the same period type for periods that have no
+     spending entries, so the demo accounts keep their history.
+   - If a period has both, the spending entries decide.
+2. In app-context.tsx, use that list for the win streak (computeStreakSummary)
+   and for checkins and currentCheckin in the context value. Do not save the
+   new list anywhere. It must update right away when spending or the budget
+   changes, for real accounts and demo accounts.
+3. On Home, keep two streak cards and do not repeat any number:
+   - "Logging streak": current days in a row, with "Best: X" in small text.
+   - "Win streak": current wins in a row, with "days under budget" or
+     "weeks under budget", and "Best: X" in small text.
+   Use "day" or "week" when the number is 1.
+4. Leave the logging streak, spins, points and rewards rules as they are.
+5. Add tests for: under budget, exactly on budget, over budget, a missed day
+   ending the streak, several days adding up in one week, and stored
+   check-ins being kept or replaced.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 7 minutes. It reported no typecheck or lint errors and 148 of 148 tests passed.
+- Claude reviewed the code and found nothing to fix.
+- Browser test: with a $50 budget and $27.49 spent, the win streak was 1. With a $20 budget, it dropped to 0. The demo account Maya shows 8.
+- Good to know: past days are judged by the current budget, so changing the budget can change old wins and losses.
+
+### 21. Pushed the win streak to GitHub
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Count staying under budget as a win"
+git push
+```
+
+### 22. Fixed the layout of three pages
+
+- Problem: at phone size, "Transportation" was cut off on the Log spending page.
+- Fix: Claude made the amount boxes narrower so the names fit.
+- Claude also added space between the boxes on the login and sign-up pages, and lined up the password text with the other boxes.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npm run lint
+git add .
+git commit -m "Fix spacing on login, sign-up and log spending pages"
+git push
+```
+
+### 23. Added a code guide
+
+Claude wrote `backend/CODE-GUIDE.md`, which explains what each backend file, function, table and script does.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add backend code guide"
+git push
+```
+
+I also used opencode in Plan mode to learn how the backend works, with these prompts:
+
+```
+Read backend/CODE-GUIDE.md and backend/src/app.js.
+Explain how checkBudget and getBudget work, step by step, in simple words.
+Do not change any files. Do not read backend/.env.
+```
+
+```
+Read backend/CODE-GUIDE.md, backend/src/app.js and backend/src/auth.js.
+Explain how signup and login work, step by step, in simple words.
+Do not change any files. Do not read backend/.env.
+```
+
+```
+Read backend/CODE-GUIDE.md, backend/src/app.js and backend/src/dates.js.
+Explain how payBill and nextDueDate work, step by step, in simple words.
+Do not change any files. Do not read backend/.env.
+```
+
+### 24. Added win badges to the Rewards page - done
+
+I am adding four extras, one at a time: win badges, bills due on Home, a savings helper, and a spending by category chart.
+
+Prompt for opencode (written by Claude):
+
+```
+Show the win badges on the Rewards page. Most of the code already exists.
+Read src/components/reward-card.tsx, src/constants/rewards.ts,
+src/lib/rewards.ts, src/store/app-context.tsx
+and src/app/(app)/rewards.tsx first.
+
+1. On the Rewards page, add a "Win badges" section right below the points
+   balance card and above "Claim a reward".
+2. Under the title, say in small text: "Stay under budget to unlock these."
+3. Show every badge in REWARD_CATALOG with the existing RewardCard component.
+   Pass settings.periodType and streak.best from useApp. Do not pass
+   unlockedAt. The win streak alone decides what is unlocked.
+4. Match the spacing of the "Claim a reward" list. Nothing may overlap or be
+   cut off at 375px wide.
+5. Do not change the badge names, rules, codes, points, spins or claims,
+   and do not save anything new.
+6. Add tests for getEligibleRewardIds only if a best streak of 0, 1, 3, 7
+   or 30 daily wins is not tested yet.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 3 minutes. It reported no typecheck or lint errors and 150 of 150 tests passed.
+- Claude reviewed the code and found nothing to fix.
+- Browser test: the demo account Maya has First Win, Hot Streak and Week Warrior unlocked.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Show win badges on Rewards page"
+git push
+```
+
+### 25. Added "Bills due soon" to the Home page - done
+
+Prompt for opencode (written by Claude):
+
+```
+Add a small "Bills due soon" card to the Home page.
+Read src/lib/bills-api.ts, src/lib/bills.ts, src/app/(app)/bills.tsx,
+src/components/afford-card.tsx and src/app/(app)/home.tsx first.
+
+1. Add a pure function to src/lib/bills.ts that returns the bills that are
+   overdue or due within the next 7 days, soonest first.
+2. Create src/components/bills-due-card.tsx. On Home, put it between the
+   "Spent today" card and "Can I afford this?".
+3. Show up to 3 bills, one line each: name, amount and status (Overdue,
+   Due today, Due in X days). Use daysUntilDue and billStatus from bills.ts.
+   If there are more than 3, add "+X more".
+4. Add a "View bills" link that opens the Bills page. Do not put pay, edit
+   or delete buttons here. Those stay on the Bills page.
+5. Load the bills with fetchBills each time Home comes into focus
+   (useFocusEffect), so it is correct after changes on the Bills page.
+6. Show nothing at all if no bills are due soon, while first loading, if
+   loading fails, or for demo accounts. Demo accounts make no API calls.
+7. If BillStatusPill is needed, move it from bills.tsx into its own file in
+   src/components and use it in both places. Do not copy it.
+8. Use the existing components, colors and font sizes. Long names must not
+   overlap or be cut off badly at 375px wide.
+9. Add tests for the new function: overdue, today, 7 days, 8 days, sorting.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 9 minutes. It reported no typecheck or lint errors and 155 of 155 tests passed.
+- Claude reviewed the code and found nothing to fix.
+- Browser test: a $10 phone bill due in 2 days showed up on Home. With no bills due soon, the card was hidden.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Show bills due soon on Home page"
+git push
+```
+
+### 26. Added a savings helper to the Savings page - done
+
+Prompt for opencode (written by Claude):
+
+```
+Add a savings helper line to each goal on the Savings page.
+Read src/lib/savings.ts, src/lib/bills.ts, src/lib/money.ts,
+src/lib/__tests__/savings.test.ts and src/app/(app)/savings.tsx first.
+
+1. Add a pure function to src/lib/savings.ts that takes the saved amount,
+   target amount, target date and today, and works out the plan:
+   - No target date, or goal already reached: no plan.
+   - 7 or more days left: the amount to save each week. Weeks are the days
+     left divided by 7, rounded up. Round the amount up to the next cent.
+   - 0 to 6 days left: the full amount still needed.
+   - Date already passed: the full amount still needed, marked as late.
+   Use daysUntilDue from bills.ts for the days.
+2. Show one small line in each goal card, under the percent row:
+   - "Save $25.00 a week to reach this by Jan 5, 2027."
+   - "Save $25.00 by Dec 10, 2026 to reach this."
+   - "Target date passed. $25.00 to go."
+   Show nothing when there is no plan.
+3. Use the existing caption text size and colors. Use the warning color only
+   for the late message. Nothing may be cut off at 375px wide.
+4. Do not save anything new and do not add any API calls.
+5. Add tests for: no date, goal reached, 28 days, 8 days, 7 days, 3 days,
+   today, date passed, and rounding up to the next cent.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in under 2 minutes. It reported no typecheck or lint errors and 164 of 164 tests passed.
+- Claude reviewed the code and found nothing to fix.
+- Browser test: a $100 goal due January 5 with $20 saved said "Save $20.00 a week".
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add savings helper"
+git push
+```
+
+### 27. Added a spending by category chart to the History page - done
+
+Prompt for opencode (written by Claude):
+
+```
+Add a "Where your money went" chart to the History page.
+Read src/lib/spending.ts, src/constants/categories.ts, src/lib/money.ts,
+src/components/progress-bar.tsx and src/app/(app)/history.tsx first.
+
+1. Add a pure function to src/lib/spending.ts that takes the spending entries
+   and today, and returns the total for each category over the last 30 days
+   (today and the 29 days before it), biggest first. Leave out categories
+   with $0. Include each category's percent of the total, rounded to a
+   whole number.
+2. On the History page, put the chart in one card above the list of days.
+   Title: "Where your money went". Small text: "Last 30 days" and the total.
+3. Show one row per category: icon, name, amount, percent and a bar.
+   Use the existing ProgressBar in one color for every row. The bar length
+   is the category's share of the total. Show "<1%" instead of "0%".
+4. Use spendingEntries from useApp, so it works for real and demo accounts
+   with no new API calls. Hide the card if there is no spending in the
+   last 30 days.
+5. Do not install any chart library.
+6. Use the existing components, spacing and font sizes. Nothing may overlap
+   or be cut off at 375px wide.
+7. Add tests for: adding up the same category over several days, sorting,
+   skipping $0, the 30-day limit (29 days ago counts, 30 days ago does not),
+   and no spending.
+
+Do not change the backend folder, README.md, the design or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in under 2 minutes. It reported no typecheck or lint errors and 169 of 169 tests passed.
+- Claude reviewed the chart code and found nothing to fix. Claude also made the three boxes at the top of History wrap on phones, because they were too narrow for the dollar amount. Typecheck passes.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add spending by category chart"
+git push
+```
+
+### 28. Tested the app with real-life bills
+
+I added car insurance, heat, electricity, Amazon Prime and phone bills, then marked some as paid.
+
+- Works: "Bills due soon" shows 3 bills and "+1 more", and marks late bills as overdue.
+- Works: "Can I afford this?" counted the overdue $267 car insurance.
+- Works: the chart showed Utilities 76%, Subscriptions 20% and Groceries 4%.
+- Found a problem: paying a big monthly bill, like $232 for heat, puts a $50 daily budget over and ends the win streak. The group needs to decide if bills should count.
+- Claude fixed the wording on History: "Best logging streak" and "1 day in a row".
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npm run lint
+git add .
+git commit -m "Fix History wording and update work log"
+git push
+```
+
+## December 12, 2026
+
+### 29. Merged pull request #2 into main
+
+My group did not review the pull request for a week, so I merged it myself. GitHub showed no conflicts, and nothing had changed on `main` since I started.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Save ideas for later in work log"
+git push
+```
+
+On GitHub: left a comment, then chose **Create a merge commit** and **Confirm merge**.
+
+```powershell
+git switch main
+git pull
+```
+
+## Ideas for later
+
+My ideas, not started yet:
+
+- Personal info for the account in Settings
+- Scan bar codes
+- History of bills paid
+- Savings reminder or notification
+- "Close to a reward" notification
+- Profile avatar icon
+- Better layout and look for the phone app
+- Color options for the background
+
+Waiting on the group:
+
+- Can pull request #2 be merged?
+- Should paying bills count against the budget and win streak?
+- Should each day keep the budget it had?
+
+Waiting on the instructor:
+
+- Does the app have to run on a real phone?
+- Is MySQL okay instead of SQLite?
+- Is this much AI help okay?

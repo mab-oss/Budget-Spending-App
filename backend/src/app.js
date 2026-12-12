@@ -1,0 +1,494 @@
+import { Buffer } from 'node:buffer';
+import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+
+import { hashPassword, hashToken, newToken, passwordMatches } from './auth.js';
+import { addDays, daysBetween, getPeriod, isDateKey, localToday, nextDueDate } from './dates.js';
+
+const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_CENTS = 100_000_000; // $1,000,000
+const MAX_BODY_BYTES = 100_000;
+const PERIOD_TYPES = ['daily', 'weekly'];
+const FREQUENCIES = ['weekly', 'monthly', 'yearly'];
+// Same list as SpendingCategory in the app's src/types.ts
+const CATEGORIES = [
+  'rent', 'groceries', 'restaurants', 'transportation', 'utilities',
+  'subscriptions', 'shopping', 'entertainment', 'health', 'other',
+];
+
+// ---------- Input checks ----------
+
+class ApiError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+}
+
+function text(value, label, max = 100) {
+  const result = typeof value === 'string' ? value.trim() : '';
+  if (!result || result.length > max) throw new ApiError(400, `Enter a valid ${label}.`);
+  return result;
+}
+
+function cents(value, label, min = 1) {
+  if (!Number.isInteger(value) || value < min || value > MAX_CENTS) {
+    throw new ApiError(400, `${label} must be a whole number of cents.`);
+  }
+  return value;
+}
+
+function oneOf(value, options, label) {
+  if (!options.includes(value)) throw new ApiError(400, `${label} must be one of: ${options.join(', ')}.`);
+  return value;
+}
+
+function dateKey(value, label) {
+  if (!isDateKey(value)) throw new ApiError(400, `${label} must be a real date like 2026-12-31.`);
+  return value;
+}
+
+// ---------- Accounts ----------
+
+async function startSession(db, user) {
+  const token = newToken();
+  await db.run('DELETE FROM sessions WHERE expires_at < ?', [Date.now()]);
+  await db.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', [
+    hashToken(token), user.id, Date.now() + SESSION_MS,
+  ]);
+  return { token, user: { id: user.id, fullName: user.full_name, email: user.email } };
+}
+
+async function signup({ db, body }) {
+  const fullName = text(body.fullName, 'full name');
+  const email = text(body.email, 'email address', 190).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(400, 'Enter a valid email address.');
+  const password = typeof body.password === 'string' ? body.password : '';
+  // Same rules as src/lib/signup.ts in the app
+  if (password.length < 8 || password.length > 200 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
+    throw new ApiError(400, 'Password needs at least 8 characters, one letter and one number.');
+  }
+  const user = { id: randomUUID(), full_name: fullName, email };
+  try {
+    await db.run('INSERT INTO users (id, full_name, email, password_hash) VALUES (?, ?, ?, ?)', [
+      user.id, fullName, email, await hashPassword(password),
+    ]);
+  } catch (error) {
+    if (db.isDuplicate(error)) throw new ApiError(409, 'That email already has an account.');
+    throw error;
+  }
+  return startSession(db, user);
+}
+
+async function login({ db, body }) {
+  const email = text(body.email, 'email address', 190).toLowerCase();
+  const password = text(body.password, 'password', 200) && body.password;
+  const [user] = await db.all('SELECT * FROM users WHERE email = ?', [email]);
+  if (!user || !(await passwordMatches(password, user.password_hash))) {
+    throw new ApiError(401, 'Incorrect email or password.');
+  }
+  return startSession(db, user);
+}
+
+async function logout({ db, tokenHash }) {
+  await db.run('DELETE FROM sessions WHERE token_hash = ?', [tokenHash]);
+  return { ok: true };
+}
+
+async function getMe({ user }) {
+  return { id: user.id, fullName: user.full_name, email: user.email };
+}
+
+// ---------- Budget settings ----------
+
+async function getSettings({ db, user }) {
+  const [row] = await db.all('SELECT * FROM settings WHERE user_id = ?', [user.id]);
+  if (!row) return null;
+  return {
+    periodType: row.period_type,
+    budgetCents: row.budget_cents,
+    currency: row.currency,
+    weekStartDay: row.week_start_day,
+    trackingStart: row.tracking_start,
+    onboardingComplete: true,
+  };
+}
+
+async function saveSettings(ctx) {
+  const { db, user, body, today } = ctx;
+  const periodType = oneOf(body.periodType, PERIOD_TYPES, 'periodType');
+  const budgetCents = cents(body.budgetCents, 'Budget');
+  const currency = body.currency ?? 'USD';
+  if (typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)) {
+    throw new ApiError(400, 'currency must be a code like USD.');
+  }
+  const weekStartDay = oneOf(body.weekStartDay ?? 0, [0, 1, 2, 3, 4, 5, 6], 'weekStartDay');
+  const values = [periodType, budgetCents, currency, weekStartDay];
+  if (await getSettings(ctx)) {
+    await db.run(
+      'UPDATE settings SET period_type = ?, budget_cents = ?, currency = ?, week_start_day = ? WHERE user_id = ?',
+      [...values, user.id],
+    );
+  } else {
+    await db.run(
+      `INSERT INTO settings (period_type, budget_cents, currency, week_start_day, user_id, tracking_start)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [...values, user.id, today],
+    );
+  }
+  return getSettings(ctx);
+}
+
+async function deleteSettings({ db, user }) {
+  await db.run('DELETE FROM settings WHERE user_id = ?', [user.id]);
+  return { ok: true };
+}
+
+// ---------- Spending ----------
+
+async function listSpending({ db, user, query, today }) {
+  const from = dateKey(query.get('from') ?? addDays(today, -365), 'from');
+  const to = dateKey(query.get('to') ?? today, 'to');
+  const rows = await db.all(
+    `SELECT spent_on, category, amount_cents FROM spending
+     WHERE user_id = ? AND spent_on >= ? AND spent_on <= ? ORDER BY spent_on DESC`,
+    [user.id, from, to],
+  );
+  const days = new Map();
+  for (const row of rows) {
+    const day = days.get(row.spent_on) ?? { dateKey: row.spent_on, amounts: {}, totalCents: 0 };
+    day.amounts[row.category] = row.amount_cents;
+    day.totalCents += row.amount_cents;
+    days.set(row.spent_on, day);
+  }
+  return [...days.values()];
+}
+
+/** Replaces everything logged for one day, like the app's check-in screen. */
+async function saveSpending({ db, user, body, params, today }) {
+  const day = dateKey(params[0], 'Date');
+  if (day > today) throw new ApiError(400, 'You cannot log spending for a future date.');
+  const amounts = Object.entries(body.amounts ?? {}).filter(([category, amount]) => {
+    oneOf(category, CATEGORIES, 'Category');
+    return cents(amount, 'Amount', 0) > 0;
+  });
+  if (amounts.length === 0) throw new ApiError(400, 'Enter at least one amount.');
+  await db.transaction(async (tx) => {
+    await tx.run('DELETE FROM spending WHERE user_id = ? AND spent_on = ?', [user.id, day]);
+    for (const [category, amount] of amounts) {
+      await tx.run('INSERT INTO spending (user_id, spent_on, category, amount_cents) VALUES (?, ?, ?, ?)', [
+        user.id, day, category, amount,
+      ]);
+    }
+  });
+  return {
+    dateKey: day,
+    amounts: Object.fromEntries(amounts),
+    totalCents: amounts.reduce((sum, [, amount]) => sum + amount, 0),
+  };
+}
+
+async function deleteSpending({ db, user }) {
+  await db.run('DELETE FROM spending WHERE user_id = ?', [user.id]);
+  return { ok: true };
+}
+
+// ---------- Check your budget before spending ----------
+
+/** Left to spend = budget - already spent - unpaid bills due by the end of this day or week. */
+async function getBudget(ctx) {
+  const { db, user, today } = ctx;
+  const settings = await getSettings(ctx);
+  if (!settings) throw new ApiError(409, 'Set up your budget first.');
+  const period = getPeriod(today, settings.periodType, settings.weekStartDay);
+  const [spent] = await db.all(
+    'SELECT COALESCE(SUM(amount_cents), 0) AS total FROM spending WHERE user_id = ? AND spent_on >= ? AND spent_on <= ?',
+    [user.id, period.start, period.end],
+  );
+  const [due] = await db.all(
+    'SELECT COALESCE(SUM(amount_cents), 0) AS total FROM bills WHERE user_id = ? AND next_due <= ?',
+    [user.id, period.end],
+  );
+  const spentCents = Number(spent.total);
+  const billsDueCents = Number(due.total);
+  return {
+    periodType: settings.periodType,
+    periodStart: period.start,
+    periodEnd: period.end,
+    budgetCents: settings.budgetCents,
+    spentCents,
+    billsDueCents,
+    leftToSpendCents: settings.budgetCents - spentCents - billsDueCents,
+  };
+}
+
+/** Answers "can I afford this?" without saving anything. */
+async function checkBudget(ctx) {
+  const amountCents = cents(ctx.body.amountCents, 'Amount');
+  const budget = await getBudget(ctx);
+  const leftAfterCents = budget.leftToSpendCents - amountCents;
+  return { ...budget, amountCents, leftAfterCents, withinBudget: leftAfterCents >= 0 };
+}
+
+// ---------- Savings goals ----------
+
+function showGoal(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    targetCents: row.target_cents,
+    savedCents: row.saved_cents,
+    targetDate: row.target_date,
+    percent: Math.min(100, Math.floor((row.saved_cents * 100) / row.target_cents)),
+  };
+}
+
+async function findGoal(db, user, id) {
+  const [row] = await db.all('SELECT * FROM savings_goals WHERE id = ? AND user_id = ?', [id, user.id]);
+  if (!row) throw new ApiError(404, 'Savings goal not found.');
+  return row;
+}
+
+async function listGoals({ db, user }) {
+  const rows = await db.all('SELECT * FROM savings_goals WHERE user_id = ? ORDER BY title', [user.id]);
+  return rows.map(showGoal);
+}
+
+async function createGoal({ db, user, body }) {
+  const id = randomUUID();
+  await db.run('INSERT INTO savings_goals (id, user_id, title, target_cents, target_date) VALUES (?, ?, ?, ?, ?)', [
+    id,
+    user.id,
+    text(body.title, 'goal name'),
+    cents(body.targetCents, 'Target'),
+    body.targetDate ? dateKey(body.targetDate, 'targetDate') : null,
+  ]);
+  return showGoal(await findGoal(db, user, id));
+}
+
+/** A positive amount adds money to the goal, a negative amount takes it out. */
+async function addToGoal({ db, user, body, params }) {
+  const amount = cents(body.amountCents, 'Amount', -MAX_CENTS);
+  if (amount === 0) throw new ApiError(400, 'Enter an amount.');
+  await findGoal(db, user, params[0]);
+  const changed = await db.run(
+    `UPDATE savings_goals SET saved_cents = saved_cents + ?
+     WHERE id = ? AND user_id = ? AND saved_cents + ? >= 0 AND saved_cents + ? <= ?`,
+    [amount, params[0], user.id, amount, amount, MAX_CENTS],
+  );
+  if (changed === 0) {
+    throw new ApiError(400, amount < 0 ? 'You have not saved that much yet.' : 'That is more than a goal can hold.');
+  }
+  return showGoal(await findGoal(db, user, params[0]));
+}
+
+async function deleteGoal({ db, user, params }) {
+  await findGoal(db, user, params[0]);
+  await db.run('DELETE FROM savings_goals WHERE id = ? AND user_id = ?', [params[0], user.id]);
+  return { ok: true };
+}
+
+// ---------- Subscriptions and bills ----------
+
+function showBill(row, today) {
+  return {
+    id: row.id,
+    title: row.title,
+    category: row.category,
+    amountCents: row.amount_cents,
+    frequency: row.frequency,
+    nextDue: row.next_due,
+    daysUntilDue: daysBetween(today, row.next_due), // negative = overdue
+  };
+}
+
+function readBill(body) {
+  const nextDue = dateKey(body.nextDue, 'nextDue');
+  return [
+    text(body.title, 'bill name'),
+    oneOf(body.category ?? 'subscriptions', CATEGORIES, 'Category'),
+    cents(body.amountCents, 'Amount'),
+    oneOf(body.frequency, FREQUENCIES, 'frequency'),
+    nextDue,
+    Number(nextDue.slice(8)),
+  ];
+}
+
+async function findBill(db, user, id) {
+  const [row] = await db.all('SELECT * FROM bills WHERE id = ? AND user_id = ?', [id, user.id]);
+  if (!row) throw new ApiError(404, 'Bill not found.');
+  return row;
+}
+
+async function listBills({ db, user, today }) {
+  const rows = await db.all('SELECT * FROM bills WHERE user_id = ? ORDER BY next_due, title', [user.id]);
+  const perYear = { weekly: 52, monthly: 12, yearly: 1 };
+  const yearly = rows.reduce((sum, row) => sum + row.amount_cents * perYear[row.frequency], 0);
+  return { monthlyTotalCents: Math.round(yearly / 12), bills: rows.map((row) => showBill(row, today)) };
+}
+
+async function createBill({ db, user, body, today }) {
+  const id = randomUUID();
+  await db.run(
+    `INSERT INTO bills (title, category, amount_cents, frequency, next_due, due_day, id, user_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    [...readBill(body), id, user.id],
+  );
+  return showBill(await findBill(db, user, id), today);
+}
+
+async function updateBill({ db, user, body, params, today }) {
+  const old = await findBill(db, user, params[0]);
+  const values = readBill(body);
+  // Keep the original day (like the 31st) when the due date was not changed
+  if (body.nextDue === old.next_due) values[5] = old.due_day;
+  await db.run(
+    `UPDATE bills SET title = ?, category = ?, amount_cents = ?, frequency = ?, next_due = ?, due_day = ?
+     WHERE id = ? AND user_id = ?`,
+    [...values, params[0], user.id],
+  );
+  return showBill(await findBill(db, user, params[0]), today);
+}
+
+/**
+ * Marks a bill as paid: moves it to the next due date and logs it as today's spending.
+ * This only updates the app. It does not send any real money.
+ * Send addToSpending: false if the payment was already logged on the check-in screen.
+ */
+async function payBill({ db, user, body, params, today }) {
+  const bill = await findBill(db, user, params[0]);
+  const alreadyPaid = new ApiError(409, 'That payment was already marked as paid.');
+  // dueDate must match, so tapping the button twice cannot pay two months
+  if (dateKey(body.dueDate, 'dueDate') !== bill.next_due) throw alreadyPaid;
+  await db.transaction(async (tx) => {
+    const changed = await tx.run('UPDATE bills SET next_due = ? WHERE id = ? AND user_id = ? AND next_due = ?', [
+      nextDueDate(bill.next_due, bill.frequency, bill.due_day), bill.id, user.id, bill.next_due,
+    ]);
+    if (changed === 0) throw alreadyPaid;
+    if (body.addToSpending === false) return;
+    const spendingKey = [user.id, today, bill.category];
+    const added = await tx.run(
+      'UPDATE spending SET amount_cents = amount_cents + ? WHERE user_id = ? AND spent_on = ? AND category = ?',
+      [bill.amount_cents, ...spendingKey],
+    );
+    if (added === 0) {
+      await tx.run('INSERT INTO spending (user_id, spent_on, category, amount_cents) VALUES (?, ?, ?, ?)', [
+        ...spendingKey, bill.amount_cents,
+      ]);
+    }
+  });
+  return showBill(await findBill(db, user, bill.id), today);
+}
+
+async function deleteBill({ db, user, params }) {
+  await findBill(db, user, params[0]);
+  await db.run('DELETE FROM bills WHERE id = ? AND user_id = ?', [params[0], user.id]);
+  return { ok: true };
+}
+
+// ---------- Routes ----------
+
+async function health({ db }) {
+  await db.all('SELECT 1 AS ok');
+  return { ok: true, database: 'connected' };
+}
+
+const PUBLIC_ROUTES = [
+  ['GET', /^\/api\/health$/, health],
+  ['POST', /^\/api\/auth\/signup$/, signup],
+  ['POST', /^\/api\/auth\/login$/, login],
+];
+
+// These need the header: Authorization: Bearer <token>
+const PRIVATE_ROUTES = [
+  ['POST', /^\/api\/auth\/logout$/, logout],
+  ['GET', /^\/api\/me$/, getMe],
+  ['GET', /^\/api\/settings$/, getSettings],
+  ['PUT', /^\/api\/settings$/, saveSettings],
+  ['DELETE', /^\/api\/settings$/, deleteSettings],
+  ['GET', /^\/api\/spending$/, listSpending],
+  ['DELETE', /^\/api\/spending$/, deleteSpending],
+  ['PUT', /^\/api\/spending\/([\d-]+)$/, saveSpending],
+  ['GET', /^\/api\/budget$/, getBudget],
+  ['POST', /^\/api\/budget\/check$/, checkBudget],
+  ['GET', /^\/api\/savings$/, listGoals],
+  ['POST', /^\/api\/savings$/, createGoal],
+  ['POST', /^\/api\/savings\/([\w-]+)\/add$/, addToGoal],
+  ['DELETE', /^\/api\/savings\/([\w-]+)$/, deleteGoal],
+  ['GET', /^\/api\/bills$/, listBills],
+  ['POST', /^\/api\/bills$/, createBill],
+  ['PUT', /^\/api\/bills\/([\w-]+)$/, updateBill],
+  ['POST', /^\/api\/bills\/([\w-]+)\/pay$/, payBill],
+  ['DELETE', /^\/api\/bills\/([\w-]+)$/, deleteBill],
+];
+
+async function readBody(req) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) throw new ApiError(413, 'Request is too large.');
+    chunks.push(chunk);
+  }
+  if (size === 0) return {};
+  let body;
+  try {
+    body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    throw new ApiError(400, 'Request body must be JSON.');
+  }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new ApiError(400, 'Request body must be a JSON object.');
+  }
+  return body;
+}
+
+async function handle(db, req) {
+  const url = new URL(req.url, 'http://localhost');
+  const match = (routes) =>
+    routes.find(([method, pattern]) => method === req.method && pattern.test(url.pathname));
+  const ctx = { db, query: url.searchParams };
+  let route = match(PUBLIC_ROUTES);
+
+  if (!route) {
+    route = match(PRIVATE_ROUTES);
+    if (!route) throw new ApiError(404, 'Not found.');
+    const token = /^Bearer (\w+)$/.exec(req.headers.authorization ?? '')?.[1] ?? '';
+    ctx.tokenHash = hashToken(token);
+    [ctx.user] = await db.all(
+      `SELECT users.id, users.full_name, users.email FROM sessions
+       JOIN users ON users.id = sessions.user_id
+       WHERE sessions.token_hash = ? AND sessions.expires_at > ?`,
+      [ctx.tokenHash, Date.now()],
+    );
+    if (!ctx.user) throw new ApiError(401, 'Sign in first.');
+  }
+
+  // The app can send ?today=YYYY-MM-DD so "today" matches the user's own device
+  ctx.today = dateKey(url.searchParams.get('today') ?? localToday(), 'today');
+  ctx.params = route[1].exec(url.pathname).slice(1);
+  ctx.body = await readBody(req);
+  return route[2](ctx);
+}
+
+export function createApp(db, { corsOrigin }) {
+  return createServer(async (req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', corsOrigin);
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204).end();
+      return;
+    }
+    let status = 200;
+    let result;
+    try {
+      result = await handle(db, req);
+    } catch (error) {
+      status = error instanceof ApiError ? error.status : 500;
+      if (status === 500) console.error(error);
+      result = { error: status === 500 ? 'Something went wrong on the server.' : error.message };
+    }
+    res.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(result));
+  });
+}

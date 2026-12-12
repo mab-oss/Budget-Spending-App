@@ -13,6 +13,7 @@ import {
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
@@ -46,12 +47,16 @@ function emptyInputs(): Inputs {
 
 export default function CheckinScreen() {
   const { ready: authReady, currentUser } = useAuth();
-  const { ready: appReady, settings } = useApp();
+  const { ready: appReady, settings, loadError, retryLoad } = useApp();
   const params = useLocalSearchParams<{ date?: string | string[] }>();
   const dateKey = parseDateKeyOrDefault(params.date, new Date());
 
   if (!authReady || !appReady) {
-    return <Loading />;
+    return loadError ? (
+      <LoadError message={loadError} onRetry={retryLoad} />
+    ) : (
+      <Loading />
+    );
   }
 
   if (!currentUser) {
@@ -85,6 +90,7 @@ function SpendingForm({ dateKey, settings }: { dateKey: string; settings: Settin
     return initial;
   });
   const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const now = new Date();
   const isToday = dateKey === toDateKey(now);
@@ -119,17 +125,23 @@ function SpendingForm({ dateKey, settings }: { dateKey: string; settings: Settin
     setError(null);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    if (saving) {
+      return;
+    }
     if (totalCents <= 0) {
       setError('Enter at least one amount to save.');
       return;
     }
     setError(null);
+    setSaving(true);
     try {
-      saveSpendingEntry(dateKey, amounts);
+      await saveSpendingEntry(dateKey, amounts);
       router.replace('/home');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save your entry.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -255,11 +267,12 @@ function SpendingForm({ dateKey, settings }: { dateKey: string; settings: Settin
             title={existing ? 'Save changes' : 'Save spending'}
             icon="checkmark"
             onPress={handleSave}
+            loading={saving}
           />
-          <Button title="Cancel" variant="ghost" onPress={handleCancel} />
+          <Button title="Cancel" variant="ghost" onPress={handleCancel} disabled={saving} />
 
           <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
-            Saved on this device only. Editing an old day won&apos;t change your logging streak.
+            Editing an old day won&apos;t change your logging streak.
           </ThemedText>
         </View>
       </ScrollView>
@@ -317,10 +330,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: Radius.md,
     paddingHorizontal: Spacing.two,
-    minWidth: 116,
+    width: 124,
   },
   amountInput: {
     flex: 1,
+    minWidth: 0,
     minHeight: 40,
     fontSize: 15,
     fontWeight: '600',

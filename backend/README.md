@@ -1,0 +1,49 @@
+# BudgetQuest backend
+
+Node.js + MySQL. Send and receive JSON. Money is always in cents.
+
+## Run it (from the `backend` folder)
+
+1. `npm install`
+2. `Copy-Item .env.example .env`, then put your MySQL password in `.env`
+3. `npm run db:setup` creates the database and tables
+4. `npm run test:mysql` tests everything on your MySQL server (uses a separate `budgetquest_test` database)
+5. `npm start`, then open http://localhost:3000/api/health
+
+`npm test` runs the same tests without MySQL (needs Node 22.13 or newer).
+
+## Endpoints
+
+All except health, signup and login need the header `Authorization: Bearer <token>`.
+Add `?today=YYYY-MM-DD` to any request so "today" matches the user's device.
+
+| Request | Send | What it does |
+|---|---|---|
+| GET /api/health | | Is the backend and database working? |
+| POST /api/auth/signup | fullName, email, password | Creates an account, returns token and user |
+| POST /api/auth/login | email, password | Returns token and user |
+| POST /api/auth/logout | | Ends the session |
+| GET /api/me | | Who is signed in |
+| GET, PUT /api/settings | periodType, budgetCents, currency, weekStartDay | Daily or weekly budget (null until set) |
+| DELETE /api/settings | | Deletes the budget, so setup starts over |
+| GET /api/spending | ?from= &to= (optional) | Spending by day |
+| PUT /api/spending/2026-12-08 | amounts: { groceries: 2500 } | Saves one day, replacing what was there |
+| DELETE /api/spending | | Deletes all of your spending |
+| GET /api/budget | | Budget, spent, bills due, left to spend |
+| POST /api/budget/check | amountCents | Can I afford this? Saves nothing |
+| GET, POST /api/savings | title, targetCents, targetDate (optional) | Savings goals |
+| POST /api/savings/ID/add | amountCents (negative takes money out) | Adds to a goal |
+| DELETE /api/savings/ID | | Deletes a goal |
+| GET, POST /api/bills | title, category, amountCents, frequency, nextDue | Subscriptions and bills, soonest first |
+| PUT /api/bills/ID | same fields as POST | Edits a bill |
+| POST /api/bills/ID/pay | dueDate, addToSpending (optional) | Marks as paid, moves to the next due date |
+| DELETE /api/bills/ID | | Stops tracking a bill |
+
+`frequency` is weekly, monthly or yearly.
+
+## Good to know
+
+- Left to spend = budget - spent - unpaid bills due by the end of the current day or week.
+- Paying or deleting a bill only updates the app. It moves no real money and does not cancel the real subscription.
+- The sign-up form's date of birth is not stored, because no feature uses it.
+- Streaks, spins and rewards are still handled in the app, not here.

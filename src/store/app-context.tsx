@@ -2,6 +2,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -10,6 +11,14 @@ import {
 import type { RewardDefinition } from '@/constants/rewards';
 import { findClaimableReward } from '@/constants/claim-rewards';
 import { pickRandomPrize, type WheelPrize } from '@/constants/wheel';
+import {
+  deleteSettings as deleteSettingsApi,
+  deleteSpending as deleteSpendingApi,
+  fetchSettings as fetchSettingsApi,
+  fetchSpending as fetchSpendingApi,
+  saveSettings as saveSettingsApi,
+  saveSpending as saveSpendingApi,
+} from '@/lib/budget-api';
 import { computeLoggingStreak, type LoggingStreakSummary } from '@/lib/daily-streak';
 import { nextMessageIndex, pickMessage } from '@/lib/messages';
 import { getPeriodForDate, toDateKey, type Period } from '@/lib/periods';
@@ -17,6 +26,7 @@ import { getEligibleRewardIds, getNextReward } from '@/lib/rewards';
 import { computeDueSpinAwards } from '@/lib/spins';
 import { entriesInPeriod, sumAmounts, sumEntries } from '@/lib/spending';
 import { computeStreakSummary, type StreakSummary } from '@/lib/streak';
+import { computeWinCheckins } from '@/lib/wins';
 import { clearCheckins, loadCheckins, upsertCheckin } from '@/storage/checkins';
 import {
   awardSpinMilestones,
@@ -31,6 +41,7 @@ import {
   loadUnlockedRewards,
   unlockRewards,
 } from '@/storage/rewards';
+import { loadSessionToken } from '@/storage/session';
 import { clearSettings, loadSettings, saveSettings } from '@/storage/settings';
 import {
   clearSpendingEntries,
@@ -38,10 +49,10 @@ import {
   upsertSpendingEntry,
 } from '@/storage/spending';
 import type {
+  AppUser,
   CategoryAmounts,
   Checkin,
   CheckinStatus,
-  DemoUser,
   PeriodType,
   QuestProgress,
   Settings,
@@ -77,6 +88,7 @@ export interface SaveSpendingResult {
 
 interface AppContextValue {
   ready: boolean;
+  loadError: string | null;
   settings: Settings | null;
   checkins: Checkin[];
   unlockedRewards: UnlockedReward[];
@@ -91,21 +103,26 @@ interface AppContextValue {
   periodSpentCents: number;
   loggingStreak: LoggingStreakSummary;
   notice: AppNotice | null;
-  completeOnboarding: (input: OnboardingInput) => void;
-  updateSettings: (patch: SettingsPatch) => void;
+  completeOnboarding: (input: OnboardingInput) => Promise<void>;
+  updateSettings: (patch: SettingsPatch) => Promise<void>;
   logSpending: (amountCents: number) => Checkin;
-  saveSpendingEntry: (dateKey: string, amounts: CategoryAmounts) => SaveSpendingResult;
+  saveSpendingEntry: (dateKey: string, amounts: CategoryAmounts) => Promise<SaveSpendingResult>;
   spinWheel: () => WheelPrize | null;
   claimReward: (rewardId: string) => boolean;
   clearNotice: () => void;
-  resetProgress: () => void;
-  resetAll: () => void;
+  resetProgress: () => Promise<void>;
+  resetAll: () => Promise<void>;
   refresh: () => void;
+  retryLoad: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
 
 const EMPTY_STREAK: StreakSummary = { current: 0, best: 0 };
+
+function messageFor(error: unknown): string {
+  return error instanceof Error && error.message ? error.message : 'Something went wrong.';
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const { currentUser } = useAuth();
@@ -117,12 +134,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 }
 
-function UserAppProvider({ user, children }: { user: DemoUser | null; children: ReactNode }) {
+function UserAppProvider({ user, children }: { user: AppUser | null; children: ReactNode }) {
   const userId = user?.id ?? null;
-  const ready = true;
+  // Backend accounts have a token; demo accounts only have a user id.
+  // Checked once per sign-in, so another tab cannot change it.
+  const [isBackendAccount] = useState(() => Boolean(userId && loadSessionToken()));
 
   const [settings, setSettings] = useState<Settings | null>(() =>
-    userId ? loadSettings(userId) : null,
+    userId && !isBackendAccount ? loadSettings(userId) : null,
   );
   const [checkins, setCheckins] = useState<Checkin[]>(() =>
     userId ? loadCheckins(userId) : [],
@@ -131,15 +150,57 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
     userId ? loadUnlockedRewards(userId) : [],
   );
   const [spendingEntries, setSpendingEntries] = useState<SpendingEntry[]>(() =>
-    userId ? loadSpendingEntries(userId) : [],
+    userId && !isBackendAccount ? loadSpendingEntries(userId) : [],
   );
   const [quest, setQuest] = useState<QuestProgress>(() =>
     userId ? loadQuestProgress(userId) : { ...EMPTY_QUEST },
   );
+  const [ready, setReady] = useState(!isBackendAccount);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [notice, setNotice] = useState<AppNotice | null>(null);
   const [messageIndex, setMessageIndex] = useState(0);
 
+  // Real accounts load their budget and spending from the backend.
+  useEffect(() => {
+    if (!isBackendAccount) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const [nextSettings, nextSpending] = await Promise.all([
+          fetchSettingsApi(),
+          fetchSpendingApi(),
+        ]);
+        if (cancelled) {
+          return;
+        }
+        setSettings(nextSettings);
+        setSpendingEntries(nextSpending);
+        setReady(true);
+      } catch (error) {
+        if (!cancelled) {
+          setLoadError(messageFor(error));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isBackendAccount, reloadKey]);
+
+  const retryLoad = useCallback(() => {
+    setReady(false);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
+
   const refresh = useCallback(() => {
+    if (isBackendAccount) {
+      retryLoad();
+      return;
+    }
     if (!userId) {
       setSettings(null);
       setCheckins([]);
@@ -153,10 +214,10 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
     setUnlockedRewards(loadUnlockedRewards(userId));
     setSpendingEntries(loadSpendingEntries(userId));
     setQuest(loadQuestProgress(userId));
-  }, [userId]);
+  }, [userId, isBackendAccount, retryLoad]);
 
   const completeOnboarding = useCallback(
-    (input: OnboardingInput) => {
+    async (input: OnboardingInput) => {
       if (!userId) {
         return;
       }
@@ -168,15 +229,29 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
         trackingStart: toDateKey(new Date()),
         onboardingComplete: true,
       };
+      if (isBackendAccount) {
+        const saved = await saveSettingsApi(next);
+        setSettings(saved);
+        return;
+      }
       saveSettings(userId, next);
       refresh();
     },
-    [userId, refresh],
+    [userId, isBackendAccount, refresh],
   );
 
   const updateSettings = useCallback(
-    (patch: SettingsPatch) => {
+    async (patch: SettingsPatch) => {
       if (!userId) {
+        return;
+      }
+      if (isBackendAccount) {
+        if (!settings) {
+          return;
+        }
+        // The backend replaces settings, so send every field.
+        const saved = await saveSettingsApi({ ...settings, ...patch });
+        setSettings(saved);
         return;
       }
       const current = loadSettings(userId);
@@ -186,7 +261,7 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       saveSettings(userId, { ...current, ...patch });
       refresh();
     },
-    [userId, refresh],
+    [userId, isBackendAccount, settings, refresh],
   );
 
   const logSpending = useCallback(
@@ -194,37 +269,41 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       if (!userId) {
         throw new Error('Sign in first.');
       }
-      const current = loadSettings(userId);
-      if (!current) {
+      if (!settings) {
         throw new Error('Set up your budget first.');
       }
-      const period = getPeriodForDate(new Date(), current.periodType, current.weekStartDay);
-      const status: CheckinStatus = amountCents <= current.budgetCents ? 'win' : 'lose';
+      const period = getPeriodForDate(
+        new Date(),
+        settings.periodType,
+        settings.weekStartDay,
+      );
+      const status: CheckinStatus = amountCents <= settings.budgetCents ? 'win' : 'lose';
       const saved = upsertCheckin(userId, {
         periodStart: period.startKey,
         periodEnd: period.endKey,
-        periodType: current.periodType,
-        budgetCents: current.budgetCents,
+        periodType: settings.periodType,
+        budgetCents: settings.budgetCents,
         spentCents: amountCents,
         status,
       });
       const all = loadCheckins(userId);
       const summary = computeStreakSummary(
         all,
-        current.periodType,
-        current.weekStartDay,
+        settings.periodType,
+        settings.weekStartDay,
         new Date(),
-        current.trackingStart,
+        settings.trackingStart,
       );
-      unlockRewards(userId, getEligibleRewardIds(summary.best, current.periodType));
-      refresh();
+      unlockRewards(userId, getEligibleRewardIds(summary.best, settings.periodType));
+      setCheckins(all);
+      setUnlockedRewards(loadUnlockedRewards(userId));
       return saved;
     },
-    [userId, refresh],
+    [userId, settings],
   );
 
   const saveSpendingEntry = useCallback(
-    (dateKey: string, amounts: CategoryAmounts): SaveSpendingResult => {
+    async (dateKey: string, amounts: CategoryAmounts): Promise<SaveSpendingResult> => {
       if (!userId) {
         throw new Error('Sign in first.');
       }
@@ -233,8 +312,22 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
         throw new Error('Enter at least one amount.');
       }
 
-      const entry = upsertSpendingEntry(userId, dateKey, amounts, totalCents);
-      const entries = loadSpendingEntries(userId);
+      let entry: SpendingEntry;
+      let entries: SpendingEntry[];
+      if (isBackendAccount) {
+        entry = await saveSpendingApi(dateKey, amounts);
+        entries = [
+          ...spendingEntries.filter((item) => item.dateKey !== dateKey),
+          entry,
+        ].sort((a, b) => (a.dateKey < b.dateKey ? 1 : a.dateKey > b.dateKey ? -1 : 0));
+        setSpendingEntries(entries);
+      } else {
+        entry = upsertSpendingEntry(userId, dateKey, amounts, totalCents);
+        entries = loadSpendingEntries(userId);
+        setSpendingEntries(entries);
+      }
+
+      // Streaks and spins are local, but they follow the saved spending.
       const streak = computeLoggingStreak(entries, new Date());
       const questNow = loadQuestProgress(userId);
       const dueAwards = computeDueSpinAwards(
@@ -244,6 +337,7 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       );
       if (dueAwards.length > 0) {
         awardSpinMilestones(userId, dueAwards);
+        setQuest(loadQuestProgress(userId));
       }
 
       const message = pickMessage(messageIndex);
@@ -253,11 +347,10 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
         message,
         wheel: dueAwards.length > 0,
       });
-      refresh();
 
       return { entry, message, earnedSpin: dueAwards.length > 0 };
     },
-    [userId, refresh, messageIndex],
+    [userId, isBackendAccount, spendingEntries, messageIndex],
   );
 
   const spinWheel = useCallback((): WheelPrize | null => {
@@ -269,9 +362,9 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
     if (!next) {
       return null;
     }
-    refresh();
+    setQuest(next);
     return prize;
-  }, [userId, refresh]);
+  }, [userId]);
 
   const claimReward = useCallback(
     (rewardId: string): boolean => {
@@ -286,16 +379,28 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       if (!next) {
         return false;
       }
-      refresh();
+      setQuest(next);
       return true;
     },
-    [userId, refresh],
+    [userId],
   );
 
   const clearNotice = useCallback(() => setNotice(null), []);
 
-  const resetProgress = useCallback(() => {
+  const resetProgress = useCallback(async () => {
     if (!userId) {
+      return;
+    }
+    if (isBackendAccount) {
+      await deleteSpendingApi();
+      clearCheckins(userId);
+      clearUnlockedRewards(userId);
+      clearQuestProgress(userId);
+      setSpendingEntries([]);
+      setCheckins([]);
+      setUnlockedRewards([]);
+      setQuest({ ...EMPTY_QUEST });
+      setNotice(null);
       return;
     }
     clearCheckins(userId);
@@ -304,10 +409,24 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
     clearQuestProgress(userId);
     setNotice(null);
     refresh();
-  }, [userId, refresh]);
+  }, [userId, isBackendAccount, refresh]);
 
-  const resetAll = useCallback(() => {
+  const resetAll = useCallback(async () => {
     if (!userId) {
+      return;
+    }
+    if (isBackendAccount) {
+      await deleteSpendingApi();
+      await deleteSettingsApi();
+      clearCheckins(userId);
+      clearUnlockedRewards(userId);
+      clearQuestProgress(userId);
+      setSpendingEntries([]);
+      setCheckins([]);
+      setUnlockedRewards([]);
+      setQuest({ ...EMPTY_QUEST });
+      setSettings(null);
+      setNotice(null);
       return;
     }
     clearCheckins(userId);
@@ -317,16 +436,22 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
     clearSettings(userId);
     setNotice(null);
     refresh();
-  }, [userId, refresh]);
+  }, [userId, isBackendAccount, refresh]);
 
   const now = new Date();
   const todayKey = toDateKey(now);
   const currentPeriod = settings
     ? getPeriodForDate(now, settings.periodType, settings.weekStartDay)
     : null;
+  // Spending decides the win streak; stored check-ins only fill periods with no spending.
+  const winCheckins = useMemo(
+    () =>
+      settings ? computeWinCheckins(spendingEntries, checkins, settings) : checkins,
+    [settings, spendingEntries, checkins],
+  );
   const currentCheckin =
     currentPeriod && settings
-      ? (checkins.find(
+      ? (winCheckins.find(
           (checkin) =>
             checkin.periodStart === currentPeriod.startKey &&
             checkin.periodType === settings.periodType,
@@ -334,7 +459,7 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       : null;
   const streak = settings
     ? computeStreakSummary(
-        checkins,
+        winCheckins,
         settings.periodType,
         settings.weekStartDay,
         now,
@@ -352,8 +477,9 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
   const value = useMemo<AppContextValue>(
     () => ({
       ready,
+      loadError,
       settings,
-      checkins,
+      checkins: winCheckins,
       unlockedRewards,
       currentPeriod,
       currentCheckin,
@@ -376,11 +502,13 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       resetProgress,
       resetAll,
       refresh,
+      retryLoad,
     }),
     [
       ready,
+      loadError,
       settings,
-      checkins,
+      winCheckins,
       unlockedRewards,
       currentPeriod,
       currentCheckin,
@@ -403,6 +531,7 @@ function UserAppProvider({ user, children }: { user: DemoUser | null; children: 
       resetProgress,
       resetAll,
       refresh,
+      retryLoad,
     ],
   );
 

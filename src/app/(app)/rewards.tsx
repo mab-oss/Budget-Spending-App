@@ -5,11 +5,14 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
 import { ProgressBar } from '@/components/progress-bar';
+import { RewardCard } from '@/components/reward-card';
 import { ThemedText } from '@/components/themed-text';
 import { CLAIMABLE_REWARDS } from '@/constants/claim-rewards';
+import { REWARD_CATALOG } from '@/constants/rewards';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useApp } from '@/store/app-context';
@@ -18,14 +21,23 @@ import { useAuth } from '@/store/auth-context';
 export default function RewardsScreen() {
   const theme = useTheme();
   const { ready: authReady, currentUser } = useAuth();
-  const { ready: appReady, quest, claimReward } = useApp();
+  const { ready: appReady, quest, claimReward, loadError, retryLoad, settings, streak } =
+    useApp();
 
   if (!authReady || !appReady) {
-    return <Loading label="Loading rewards..." />;
+    return loadError ? (
+      <LoadError message={loadError} onRetry={retryLoad} />
+    ) : (
+      <Loading label="Loading rewards..." />
+    );
   }
 
   if (!currentUser) {
     return <Redirect href="/login" />;
+  }
+
+  if (!settings) {
+    return <Redirect href="/onboarding" />;
   }
 
   const claimHistory = [...quest.claims].reverse();
@@ -61,6 +73,24 @@ export default function RewardsScreen() {
           </ThemedText>
         </View>
       </Card>
+
+      <View style={styles.sectionHeader}>
+        <ThemedText type="smallBold">Win badges</ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary">
+          Stay under budget to unlock these.
+        </ThemedText>
+      </View>
+
+      <View style={styles.list}>
+        {REWARD_CATALOG.map((reward) => (
+          <RewardCard
+            key={reward.id}
+            reward={reward}
+            periodType={settings.periodType}
+            bestStreak={streak.best}
+          />
+        ))}
+      </View>
 
       <ThemedText type="smallBold">Claim a reward</ThemedText>
 
@@ -179,6 +209,7 @@ const styles = StyleSheet.create({
   },
   list: { gap: Spacing.two },
   section: { gap: Spacing.two },
+  sectionHeader: { gap: Spacing.one },
   rewardRow: {
     flexDirection: 'row',
     alignItems: 'center',

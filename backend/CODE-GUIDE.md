@@ -1,0 +1,127 @@
+# Backend code guide
+
+What each piece of the backend does and where to find it.
+
+## How a request works
+
+Example: you click **Check** in "Can I afford this?"
+
+1. `src/components/afford-card.tsx` (the screen) calls `checkBudget()` in `src/lib/budget-api.ts`.
+2. `src/lib/api.ts` sends the request to the backend with your login token.
+3. `handle()` in `backend/src/app.js` checks the token and finds the matching route.
+4. `checkBudget()` in `backend/src/app.js` asks MySQL for your budget, spending and bills, then does the math.
+5. The answer goes back to the screen as JSON.
+
+## Backend files
+
+| File | What it does |
+|---|---|
+| `backend/src/server.js` | Starts the backend on port 3000 |
+| `backend/src/app.js` | The main file: every feature and every route |
+| `backend/src/db.js` | Connects to MySQL and runs the queries |
+| `backend/src/auth.js` | Hashes passwords and makes login tokens |
+| `backend/src/dates.js` | Works out days, weeks and the next due date |
+| `backend/src/setup-db.js` | Creates the database and tables |
+| `backend/database/schema.sql` | The design of the 6 MySQL tables |
+| `backend/test/suite.js` | The 8 tests |
+| `backend/.env` | Your MySQL password and settings (never on GitHub) |
+
+## Functions in `backend/src/app.js`
+
+| Feature | Function | What it does |
+|---|---|---|
+| Accounts | `signup` | Checks the form, hashes the password, saves the user |
+| | `login` | Compares the password with the saved hash |
+| | `startSession` | Gives the user a token that lasts 30 days |
+| | `logout` | Deletes the session so the token stops working |
+| Budget | `getSettings`, `saveSettings` | Reads and saves the daily or weekly budget |
+| | `getBudget` | Works out how much is left to spend |
+| | `checkBudget` | Answers "Can I afford this?" without saving anything |
+| Spending | `listSpending` | Gets spending, grouped by day |
+| | `saveSpending` | Saves one day, replacing what was there |
+| Bills | `listBills` | Lists bills, soonest first, with the monthly total |
+| | `createBill`, `updateBill`, `deleteBill` | Adds, edits and removes a bill |
+| | `payBill` | Moves the due date and can add the bill to today's spending |
+| Savings | `listGoals`, `createGoal`, `deleteGoal` | Lists, adds and removes goals |
+| | `addToGoal` | Adds or takes out money, never below $0 |
+| Reset | `deleteSpending`, `deleteSettings` | Used by the reset buttons on the Settings page |
+| Every request | `handle` | Checks the login token and runs the right function |
+
+## Important code
+
+**Left to spend** (`getBudget` in `app.js`)
+
+```js
+leftToSpendCents: settings.budgetCents - spentCents - billsDueCents,
+```
+
+Budget minus what you spent minus unpaid bills due by the end of the day or week. Money is in cents to avoid rounding mistakes.
+
+**Keeping passwords safe** (`hashPassword` in `auth.js`)
+
+```js
+const salt = randomBytes(16);
+const hash = await scryptAsync(password, salt, 64);
+```
+
+The real password is never saved. The random salt makes two people with the same password get different hashes.
+
+**Keeping each user's data private** (`findBill` in `app.js`)
+
+```js
+'SELECT * FROM bills WHERE id = ? AND user_id = ?'
+```
+
+`user_id` means you can only open your own bills. The `?` marks let MySQL fill in values safely, which prevents SQL injection.
+
+**Paying a bill only once** (`payBill` in `app.js`)
+
+```js
+if (dateKey(body.dueDate, 'dueDate') !== bill.next_due) throw alreadyPaid;
+```
+
+If you double-click, the due date has already moved, so the second click is refused.
+
+**Choosing the next due date** (`nextDueDate` in `dates.js`)
+
+```js
+Math.min(dueDay, lastDay)
+```
+
+A bill due on the 31st goes to February 28, then back to March 31.
+
+## MySQL tables
+
+| Table | What it stores |
+|---|---|
+| `users` | Name, email and password hash |
+| `sessions` | Who is signed in |
+| `settings` | Each user's budget |
+| `spending` | Amount per user, day and category |
+| `bills` | Subscriptions and bills |
+| `savings_goals` | Savings goals |
+
+Every other table has a `user_id` that links back to `users`.
+
+## Scripts (run in the `backend` folder)
+
+| Command | What it does |
+|---|---|
+| `npm install` | Installs `mysql2`, which lets Node.js talk to MySQL |
+| `npm run db:setup` | Creates the database and tables, and keeps existing data |
+| `npm start` | Starts the backend |
+| `npm run test:mysql` | Runs the tests on MySQL in a separate test database |
+| `npm test` | Runs the same tests without MySQL |
+
+## App files that talk to the backend
+
+| File | What it does |
+|---|---|
+| `src/lib/api.ts` | Sends every request and adds the login token |
+| `src/store/auth-context.tsx` | Sign up, log in, log out and stay signed in |
+| `src/store/app-context.tsx` | Loads and saves budgets and spending |
+| `src/lib/budget-api.ts` | Budget, spending and "Can I afford this?" requests |
+| `src/lib/bills-api.ts` | Bills requests |
+| `src/lib/savings-api.ts` | Savings requests |
+
+The win streak is worked out in the app (`src/lib/wins.ts`), not in the backend.

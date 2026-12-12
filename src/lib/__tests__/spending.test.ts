@@ -1,4 +1,5 @@
 import {
+  categoryTotalsLast30Days,
   entriesForDate,
   entriesInPeriod,
   formatDayLabel,
@@ -7,7 +8,7 @@ import {
   sumAmounts,
   sumEntries,
 } from '@/lib/spending';
-import type { SpendingEntry } from '@/types';
+import type { CategoryAmounts, SpendingEntry } from '@/types';
 
 function entry(dateKey: string, totalCents: number): SpendingEntry {
   return {
@@ -15,6 +16,20 @@ function entry(dateKey: string, totalCents: number): SpendingEntry {
     dateKey,
     amounts: { groceries: totalCents },
     totalCents,
+    createdAt: '2026-06-01T00:00:00.000Z',
+    updatedAt: '2026-06-01T00:00:00.000Z',
+  };
+}
+
+let entrySequence = 0;
+
+function entryWithAmounts(dateKey: string, amounts: CategoryAmounts): SpendingEntry {
+  entrySequence += 1;
+  return {
+    id: `entry-${entrySequence}`,
+    dateKey,
+    amounts,
+    totalCents: Object.values(amounts).reduce((sum, value) => sum + (value ?? 0), 0),
     createdAt: '2026-06-01T00:00:00.000Z',
     updatedAt: '2026-06-01T00:00:00.000Z',
   };
@@ -68,5 +83,60 @@ describe('spending helpers', () => {
     expect(parseDateKeyOrDefault('2026-06-20', now)).toBe('2026-06-15');
     expect(parseDateKeyOrDefault('2026-06-10', now)).toBe('2026-06-10');
     expect(parseDateKeyOrDefault(['2026-06-10', '2026-06-11'], now)).toBe('2026-06-10');
+  });
+});
+
+describe('categoryTotalsLast30Days', () => {
+  const today = new Date('2026-06-30T12:00:00');
+
+  it('adds up the same category over several days', () => {
+    const totals = categoryTotalsLast30Days(
+      [
+        entryWithAmounts('2026-06-30', { groceries: 1000 }),
+        entryWithAmounts('2026-06-29', { groceries: 2500 }),
+        entryWithAmounts('2026-06-01', { groceries: 500 }),
+      ],
+      today,
+    );
+
+    expect(totals).toEqual([{ category: 'groceries', totalCents: 4000, percent: 100 }]);
+  });
+
+  it('sorts categories biggest first and includes each percent of the total', () => {
+    const totals = categoryTotalsLast30Days(
+      [entryWithAmounts('2026-06-30', { groceries: 3000, rent: 6000 })],
+      today,
+    );
+
+    expect(totals.map((item) => item.category)).toEqual(['rent', 'groceries']);
+    expect(totals.map((item) => item.percent)).toEqual([67, 33]);
+  });
+
+  it('skips categories with $0', () => {
+    const totals = categoryTotalsLast30Days(
+      [entryWithAmounts('2026-06-30', { groceries: 1000, shopping: 0 })],
+      today,
+    );
+
+    expect(totals).toEqual([{ category: 'groceries', totalCents: 1000, percent: 100 }]);
+  });
+
+  it('counts 29 days ago but not 30 days ago', () => {
+    const totals = categoryTotalsLast30Days(
+      [
+        entryWithAmounts('2026-06-01', { groceries: 500 }),
+        entryWithAmounts('2026-05-31', { rent: 9000 }),
+      ],
+      today,
+    );
+
+    expect(totals).toEqual([{ category: 'groceries', totalCents: 500, percent: 100 }]);
+  });
+
+  it('returns nothing when there is no spending', () => {
+    expect(categoryTotalsLast30Days([], today)).toEqual([]);
+    expect(
+      categoryTotalsLast30Days([entryWithAmounts('2026-05-31', { rent: 1000 })], today),
+    ).toEqual([]);
   });
 });
