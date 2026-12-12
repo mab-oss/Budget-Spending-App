@@ -32,6 +32,11 @@ Add `?today=YYYY-MM-DD` to any request so "today" matches the user's device.
 | GET /api/spending | ?from= &to= (optional) | Spending by day |
 | PUT /api/spending/2026-12-08 | amounts: { groceries: 2500 } | Saves one day, replacing what was there |
 | DELETE /api/spending | | Deletes all of your spending |
+| GET /api/rewards | | Points, spins left, spins earned, spin results and claims |
+| POST /api/rewards/awards | awards: [{ epochStart, streakLength }] | Gives earned spins after checking the logged days |
+| POST /api/rewards/spin | | Uses a spin. The server picks the prize. |
+| POST /api/rewards/claim | rewardId | Spends points on a reward |
+| DELETE /api/rewards | | Clears points, spins and claims |
 | GET /api/budget | | Budget, spent and left to spend |
 | POST /api/budget/check | amountCents | Can I afford this? Saves nothing |
 | GET, POST /api/savings | title, targetCents, targetDate (optional) | Savings goals |

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Animated, Easing, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -18,7 +18,7 @@ const TURNS_PER_SPIN = 4;
 interface PrizeWheelProps {
   visible: boolean;
   spins: number;
-  onSpin: () => WheelPrize | null;
+  onSpin: () => Promise<WheelPrize | null>;
   onClose: () => void;
 }
 
@@ -28,60 +28,82 @@ export function PrizeWheel({ visible, spins, onSpin, onClose }: PrizeWheelProps)
   const theme = useTheme();
   const [phase, setPhase] = useState<Phase>('idle');
   const [wonPrize, setWonPrize] = useState<WheelPrize | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   const [rotation] = useState(() => new Animated.Value(0));
   const [rotationTotal, setRotationTotal] = useState(0);
 
+  // Waiting covers both the server call and the wheel animation.
+  const waiting = busy || phase === 'spinning';
+
   const handleClose = () => {
+    if (waiting) {
+      return;
+    }
     setPhase('idle');
     setWonPrize(null);
+    setError(null);
     onClose();
   };
 
-  const handleSpin = () => {
-    if (phase !== 'idle' || spins < 1) {
+  const handleSpin = async () => {
+    if (busyRef.current || waiting || spins < 1) {
       return;
     }
-    const prize = onSpin();
-    if (!prize) {
-      return;
-    }
-    const index = WHEEL_PRIZES.findIndex((candidate) => candidate.id === prize.id);
-    const prizeAngle = ((index * SEGMENT) % 360 + 360) % 360;
-    const minTarget = rotationTotal + TURNS_PER_SPIN * 360;
-    const target = Math.ceil((minTarget - prizeAngle) / 360) * 360 + prizeAngle;
+    busyRef.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const prize = await onSpin();
+      if (!prize) {
+        setError('You have no spins left.');
+        return;
+      }
+      const index = WHEEL_PRIZES.findIndex((candidate) => candidate.id === prize.id);
+      const prizeAngle = ((index * SEGMENT) % 360 + 360) % 360;
+      const minTarget = rotationTotal + TURNS_PER_SPIN * 360;
+      const target = Math.ceil((minTarget - prizeAngle) / 360) * 360 + prizeAngle;
 
-    setWonPrize(prize);
-    setPhase('spinning');
-    Animated.timing(rotation, {
-      toValue: target,
-      duration: 3200,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start(() => {
-      setRotationTotal(target);
-      setPhase('won');
-    });
+      setWonPrize(prize);
+      setPhase('spinning');
+      Animated.timing(rotation, {
+        toValue: target,
+        duration: 3200,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start(() => {
+        setRotationTotal(target);
+        setPhase('won');
+      });
+    } catch (spinError) {
+      setError(
+        spinError instanceof Error && spinError.message
+          ? spinError.message
+          : 'Something went wrong.',
+      );
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
   };
 
   const handleLater = () => {
-    if (phase === 'spinning') {
+    if (waiting) {
       return;
     }
     handleClose();
   };
 
-  const spinDisabled = phase !== 'idle' || spins < 1;
+  const spinDisabled = waiting || spins < 1;
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={handleLater}>
-      <Pressable
-        style={styles.backdrop}
-        onPress={handleLater}
-        disabled={phase === 'spinning'}>
+      <Pressable style={styles.backdrop} onPress={handleLater} disabled={waiting}>
         <Pressable
           style={[styles.card, { backgroundColor: theme.backgroundElement, borderColor: theme.border }]}
           onPress={(event) => event.stopPropagation()}
-          disabled={phase === 'spinning'}>
+          disabled={waiting}>
           <View style={styles.header}>
             <View style={styles.grow}>
               <ThemedText type="subtitle">Prize wheel</ThemedText>
@@ -173,7 +195,14 @@ export function PrizeWheel({ visible, spins, onSpin, onClose }: PrizeWheelProps)
             </View>
           </View>
 
-          {phase === 'won' && wonPrize ? (
+          {error ? (
+            <View style={[styles.result, { backgroundColor: theme.dangerSoft }]}>
+              <Ionicons name="alert-circle" size={20} color={theme.danger} />
+              <ThemedText type="smallBold" style={[styles.grow, { color: theme.danger }]}>
+                {error}
+              </ThemedText>
+            </View>
+          ) : phase === 'won' && wonPrize ? (
             <View style={[styles.result, { backgroundColor: theme.successSoft }]}>
               <Ionicons name="trophy" size={20} color={theme.success} />
               <ThemedText type="smallBold" style={{ color: theme.success }}>
@@ -202,13 +231,15 @@ export function PrizeWheel({ visible, spins, onSpin, onClose }: PrizeWheelProps)
               <Button
                 title="Spin now"
                 icon="play"
-                onPress={handleSpin}
-                loading={phase === 'spinning'}
+                onPress={() => {
+                  void handleSpin();
+                }}
+                loading={waiting}
                 disabled={spinDisabled}
                 style={styles.flex}
               />
             )}
-            {phase !== 'spinning' ? (
+            {!waiting ? (
               <Button
                 title={phase === 'won' ? 'Close' : 'Spin later'}
                 variant="ghost"

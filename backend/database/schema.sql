@@ -85,3 +85,34 @@ CREATE TABLE IF NOT EXISTS profiles (
   theme VARCHAR(20) NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+-- Each user's points and unused spins. Changed with one UPDATE at a time,
+-- so two clicks can never spend the same spin or points twice.
+CREATE TABLE IF NOT EXISTS reward_balances (
+  user_id CHAR(36) NOT NULL PRIMARY KEY,
+  points INT NOT NULL,
+  spins_available INT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+-- One row per spin earned. The key stops the same spin being given twice.
+CREATE TABLE IF NOT EXISTS reward_spin_awards (
+  user_id CHAR(36) NOT NULL,
+  epoch_start DATE NOT NULL,
+  streak_length INT NOT NULL,
+  awarded_at VARCHAR(30) NOT NULL,
+  PRIMARY KEY (user_id, epoch_start, streak_length),
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+-- Every spin and every claimed reward.
+CREATE TABLE IF NOT EXISTS reward_history (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  user_id CHAR(36) NOT NULL,
+  kind VARCHAR(10) NOT NULL,
+  reward_id VARCHAR(40) NULL,
+  title VARCHAR(100) NULL,
+  points INT NOT NULL,
+  created_at VARCHAR(30) NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);
