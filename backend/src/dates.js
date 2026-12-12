@@ -34,11 +34,21 @@ export function getPeriod(today, periodType, weekStartDay) {
   return { start, end: addDays(start, 6) };
 }
 
-/** The due date after this one. Short months use their last day. */
-export function nextDueDate(current, frequency, dueDay) {
-  if (frequency === 'weekly') return addDays(current, 7);
+function moveDate(current, frequency, dueDay, direction) {
+  if (frequency === 'weekly') return addDays(current, 7 * direction);
+  if (frequency === 'biweekly') return addDays(current, 14 * direction);
   const [year, month] = current.split('-').map(Number);
-  const monthIndex = month - 1 + (frequency === 'yearly' ? 12 : 1);
+  const monthIndex = month - 1 + (frequency === 'yearly' ? 12 : 1) * direction;
   const lastDay = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
   return toKey(new Date(Date.UTC(year, monthIndex, Math.min(dueDay, lastDay))));
+}
+
+/** The due date after this one. Short months use their last day. */
+export function nextDueDate(current, frequency, dueDay) {
+  return moveDate(current, frequency, dueDay, 1);
+}
+
+/** The due date before this one. Short months use their last day. */
+export function previousDueDate(current, frequency, dueDay) {
+  return moveDate(current, frequency, dueDay, -1);
 }

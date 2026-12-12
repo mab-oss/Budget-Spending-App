@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
 import { createApp } from '../src/app.js';
-import { getPeriod, isDateKey, nextDueDate } from '../src/dates.js';
+import { getPeriod, isDateKey, nextDueDate, previousDueDate } from '../src/dates.js';
 
 /** Starts the real backend on a spare port and calls it the way the app will. */
 export function runSuite(openDatabase) {
@@ -43,6 +43,8 @@ export function runSuite(openDatabase) {
     assert.equal(nextDueDate('2026-12-15', 'monthly', 15), '2027-01-15');
     assert.equal(nextDueDate('2028-02-29', 'yearly', 29), '2029-02-28');
     assert.equal(isDateKey('2026-02-30'), false);
+    assert.equal(nextDueDate('2026-12-11', 'biweekly', 11), '2026-12-25');
+    assert.equal(previousDueDate('2027-03-31', 'monthly', 31), '2027-02-28');
   });
 
   test('accounts: sign up, log in, reject bad input', async () => {
@@ -219,6 +221,39 @@ export function runSuite(openDatabase) {
     assert.equal((await call('GET', '/me', undefined, other)).status, 401); // other devices are signed out
     assert.equal((await call('POST', '/auth/login', { email: 'new@example.com', password: 'password1' })).status, 401);
     assert.equal((await call('POST', '/auth/login', { email: 'new@example.com', password: 'password9' })).status, 200);
+  });
+
+  test('payday: countdown, rolls forward, start over clears it', async () => {
+    assert.equal((await call('GET', '/payday')).data, null);
+    assert.equal((await call('PUT', '/payday', { frequency: 'daily', nextPayday: '2026-12-11' })).status, 400);
+    assert.equal((await call('PUT', '/payday', { frequency: 'weekly', nextPayday: '2026-02-30' })).status, 400);
+    assert.equal((await call('PUT', '/payday', { frequency: 'weekly', nextPayday: '2029-01-01' })).status, 400);
+
+    const saved = (await call('PUT', '/payday', { frequency: 'biweekly', nextPayday: '2026-12-11' })).data;
+    assert.deepEqual(saved, {
+      frequency: 'biweekly', nextPayday: '2026-12-11', lastPayday: '2026-11-27', daysUntil: 2, periodDays: 14,
+    });
+    assert.equal((await call('GET', '/payday?today=2026-12-11')).data.daysUntil, 0); // payday is today
+    const later = (await call('GET', '/payday?today=2026-12-12')).data;
+    assert.equal(later.nextPayday, '2026-12-25');
+    assert.equal(later.daysUntil, 13);
+
+    // Monthly on the 31st uses the last day of short months
+    await call('PUT', '/payday', { frequency: 'monthly', nextPayday: '2026-12-31' });
+    const feb = (await call('GET', '/payday?today=2027-02-10')).data;
+    assert.equal(feb.nextPayday, '2027-02-28');
+    assert.equal(feb.lastPayday, '2027-01-31');
+    assert.equal((await call('GET', '/payday?today=2027-03-01')).data.nextPayday, '2027-03-31');
+
+    const person = { fullName: 'Payday', email: 'payday@example.com', password: 'password4' };
+    const other = (await call('POST', '/auth/signup', person)).data.token;
+    assert.equal((await call('GET', '/payday', undefined, other)).data, null); // private to each user
+    await call('PUT', '/payday', { frequency: 'weekly', nextPayday: '2026-12-11' }, other);
+    await call('DELETE', '/settings', undefined, other);
+    assert.equal((await call('GET', '/payday', undefined, other)).data, null);
+    assert.equal((await call('GET', '/payday')).data.frequency, 'monthly');
+    assert.equal((await call('DELETE', '/payday')).status, 200);
+    assert.equal((await call('GET', '/payday')).data, null);
   });
 
   test('log out ends the session', async () => {

@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
@@ -23,7 +23,15 @@ import {
 } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDueDateInput, parseDueDateInput } from '@/lib/bills';
 import { centsToInput, parseMoneyToCents } from '@/lib/money';
+import {
+  deletePayday,
+  fetchPayday,
+  savePayday,
+  type Payday,
+  type PaydayFrequency,
+} from '@/lib/payday-api';
 import { changePassword } from '@/lib/profile-api';
 import {
   isPasswordValid,
@@ -39,6 +47,12 @@ import type { AppUser, PeriodType, Settings } from '@/types';
 const PERIOD_OPTIONS: { label: string; value: PeriodType }[] = [
   { label: 'Daily', value: 'daily' },
   { label: 'Weekly', value: 'weekly' },
+];
+
+const PAYDAY_OPTIONS: { label: string; value: PaydayFrequency }[] = [
+  { label: 'Weekly', value: 'weekly' },
+  { label: 'Every 2 weeks', value: 'biweekly' },
+  { label: 'Monthly', value: 'monthly' },
 ];
 
 const webCursor =
@@ -233,6 +247,8 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
         <Button title="Save changes" icon="save-outline" onPress={handleSave} loading={saving} />
       </Card>
 
+      {isBackendAccount ? <PaydaySettingsCard /> : null}
+
       <Card style={styles.cardStack}>
         <View style={styles.infoRow}>
           <Ionicons name="calendar-outline" size={18} color={theme.textSecondary} />
@@ -295,6 +311,146 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
         }}
       />
     </Page>
+  );
+}
+
+function PaydaySettingsCard() {
+  const theme = useTheme();
+  const [payday, setPayday] = useState<Payday | null>(null);
+  const [frequency, setFrequency] = useState<PaydayFrequency>('biweekly');
+  const [nextPayday, setNextPayday] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPayday()
+      .then((next) => {
+        if (cancelled || !next) {
+          return;
+        }
+        setPayday(next);
+        setFrequency(next.frequency);
+        setNextPayday(formatDueDateInput(next.nextPayday));
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setError(messageFor(caught));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSave = async () => {
+    if (saving) {
+      return;
+    }
+    const date = parseDueDateInput(nextPayday);
+    if (!date) {
+      setError('Enter a real date as MM/DD/YYYY.');
+      return;
+    }
+    setError(null);
+    setSaved(false);
+    setSaving(true);
+    try {
+      const next = await savePayday({ frequency, nextPayday: date });
+      setPayday(next);
+      setNextPayday(formatDueDateInput(next.nextPayday));
+      setSaved(true);
+      setTimeout(() => setSaved(false), 1800);
+    } catch (caught) {
+      setError(messageFor(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemove = async () => {
+    if (removing) {
+      return;
+    }
+    setError(null);
+    setSaved(false);
+    setRemoving(true);
+    try {
+      await deletePayday();
+      setPayday(null);
+      setNextPayday('');
+    } catch (caught) {
+      setError(messageFor(caught));
+    } finally {
+      setRemoving(false);
+    }
+  };
+
+  return (
+    <Card style={styles.cardStack}>
+      <ThemedText type="smallBold">Payday</ThemedText>
+      <ThemedText type="caption" themeColor="textSecondary">
+        Set your pay schedule to get a countdown on Home.
+      </ThemedText>
+
+      <View style={styles.field}>
+        <ThemedText type="label" themeColor="textSecondary">
+          How often
+        </ThemedText>
+        <SegmentedControl
+          options={PAYDAY_OPTIONS}
+          value={frequency}
+          onChange={setFrequency}
+        />
+      </View>
+
+      <View style={styles.field}>
+        <ThemedText type="label" themeColor="textSecondary">
+          Next payday
+        </ThemedText>
+        <TextInput
+          value={nextPayday}
+          onChangeText={setNextPayday}
+          placeholder="MM/DD/YYYY"
+          placeholderTextColor={theme.textSecondary}
+          maxLength={10}
+          keyboardType="numbers-and-punctuation"
+          accessibilityLabel="Next payday"
+          style={[
+            styles.textInput,
+            {
+              color: theme.text,
+              backgroundColor: theme.backgroundElement,
+              borderColor: theme.border,
+            },
+          ]}
+        />
+      </View>
+
+      {error ? (
+        <ThemedText type="small" style={{ color: theme.danger }}>
+          {error}
+        </ThemedText>
+      ) : null}
+      {saved ? (
+        <ThemedText type="small" style={{ color: theme.success }}>
+          Saved.
+        </ThemedText>
+      ) : null}
+
+      <Button title="Save" icon="save-outline" onPress={handleSave} loading={saving} />
+      {payday ? (
+        <Button
+          title="Remove payday"
+          variant="danger"
+          icon="trash-outline"
+          onPress={handleRemove}
+          loading={removing}
+        />
+      ) : null}
+    </Card>
   );
 }
 

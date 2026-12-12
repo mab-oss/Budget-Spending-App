@@ -52,11 +52,14 @@ Add `?today=YYYY-MM-DD` to any request so "today" matches the user's device.
 | PUT /api/bills/ID | same fields as POST | Edits a bill |
 | POST /api/bills/ID/pay | dueDate | Marks as paid, moves to the next due date, saves it to the payment history |
 | GET /api/bills/payments | | Every bill marked as paid, newest first |
+| DELETE /api/bills/ID | | Stops tracking a bill |
+| GET /api/payday | | Next payday, days left, last payday and days in the pay period (or `null`) |
+| PUT /api/payday | frequency, nextPayday | Saves when you get paid |
+| DELETE /api/payday | | Removes the payday |
 
 Each bill also has `lastPaidOn`: the date it was last marked as paid, or `null`.
-| DELETE /api/bills/ID | | Stops tracking a bill |
 
-`frequency` is weekly, monthly or yearly.
+For bills, `frequency` is weekly, monthly or yearly. For payday, it is weekly, biweekly (every 2 weeks) or monthly.
 
 ## Good to know
 
