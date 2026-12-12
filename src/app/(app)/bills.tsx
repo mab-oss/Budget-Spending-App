@@ -18,7 +18,10 @@ import {
   daysUntilDue,
   formatDueDate,
   formatDueDateInput,
+  formatPaidDate,
+  isBillPaid,
   parseDueDateInput,
+  paymentsThisMonthTotal,
   sortBillsByDue,
   FREQUENCY_LABELS,
 } from '@/lib/bills';
@@ -26,11 +29,13 @@ import {
   createBill,
   deleteBill,
   fetchBills,
+  fetchPayments,
   payBill,
   updateBill,
   type Bill,
   type BillFrequency,
   type BillInput,
+  type BillPayment,
   type BillsResponse,
 } from '@/lib/bills-api';
 import { centsToInput, formatMoney, parseMoneyToCents } from '@/lib/money';
@@ -93,7 +98,7 @@ function DemoBillsNotice() {
 
 function BillsManager() {
   const theme = useTheme();
-  const { settings, refresh } = useApp();
+  const { settings } = useApp();
   const currency = settings?.currency ?? 'USD';
 
   const [data, setData] = useState<BillsResponse | null>(null);
@@ -114,6 +119,10 @@ function BillsManager() {
 
   const [payTarget, setPayTarget] = useState<Bill | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Bill | null>(null);
+  const [paidNotice, setPaidNotice] = useState<{ id: number; message: string } | null>(null);
+  const [payments, setPayments] = useState<BillPayment[] | null>(null);
+  const [paymentsError, setPaymentsError] = useState<string | null>(null);
+  const [showAllPayments, setShowAllPayments] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -139,9 +148,37 @@ function BillsManager() {
     };
   }, [reloadKey]);
 
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPayments()
+      .then((next) => {
+        if (!cancelled) {
+          setPayments(next);
+          setPaymentsError(null);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!cancelled) {
+          setPaymentsError(messageFor(error));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (!paidNotice) {
+      return;
+    }
+    const timer = setTimeout(() => setPaidNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [paidNotice]);
+
   const reload = () => {
     setLoading(true);
     setLoadError(null);
+    setPaymentsError(null);
     setReloadKey((key) => key + 1);
   };
 
@@ -224,7 +261,7 @@ function BillsManager() {
     }
   };
 
-  const handlePay = async (addToSpending: boolean) => {
+  const handlePay = async () => {
     const bill = payTarget;
     if (!bill || busy) {
       return;
@@ -232,15 +269,15 @@ function BillsManager() {
     setBusy(true);
     setActionError(null);
     try {
-      await payBill(bill.id, bill.nextDue, addToSpending);
+      const paid = await payBill(bill.id, bill.nextDue);
+      setPaidNotice({
+        id: Date.now(),
+        message: `${bill.title} marked as paid. Next due ${formatDueDate(paid.nextDue)}.`,
+      });
       setPayTarget(null);
       if (editingId === bill.id) {
         setFormOpen(false);
         setEditingId(null);
-      }
-      // The home page reads today's spending, so refresh it when we added some.
-      if (addToSpending) {
-        refresh();
       }
       reload();
     } catch (error) {
@@ -290,6 +327,11 @@ function BillsManager() {
 
   const bills = sortBillsByDue(data.bills);
   const nextBill = bills[0] ?? null;
+  const sortedPayments = payments
+    ? [...payments].sort((a, b) => b.paidOn.localeCompare(a.paidOn))
+    : [];
+  const shownPayments = showAllPayments ? sortedPayments : sortedPayments.slice(0, 5);
+  const hasMorePayments = sortedPayments.length > shownPayments.length;
 
   return (
     <Page>
@@ -299,9 +341,31 @@ function BillsManager() {
         </ThemedText>
         <ThemedText type="heading">Bills</ThemedText>
         <ThemedText themeColor="textSecondary">
-          Subscriptions and bills, soonest first. Nothing here sends real money.
+          Subscriptions and bills, soonest first. Nothing here sends real money. Bills are
+          tracked separately from your spending budget.
         </ThemedText>
       </View>
+
+      {paidNotice ? (
+        <View
+          style={[
+            styles.errorBanner,
+            { backgroundColor: theme.successSoft, borderColor: theme.success },
+          ]}>
+          <Ionicons name="checkmark-circle" size={16} color={theme.success} />
+          <ThemedText type="small" style={[styles.grow, { color: theme.success }]}>
+            {paidNotice.message}
+          </ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss payment message"
+            onPress={() => setPaidNotice(null)}
+            hitSlop={8}
+            style={({ pressed }) => [webCursor, { opacity: pressed ? 0.6 : 1 }]}>
+            <Ionicons name="close" size={16} color={theme.success} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <Card style={styles.summaryCard}>
         <View style={styles.summaryRow}>
@@ -541,8 +605,12 @@ function BillsManager() {
             const categoryInfo = SPENDING_CATEGORIES.find(
               (item) => item.id === bill.category,
             );
+            const paid = isBillPaid(bill);
             return (
-              <Card key={bill.id} style={styles.billCard}>
+              <Card
+                key={bill.id}
+                tone={paid ? 'success' : 'default'}
+                style={styles.billCard}>
                 <View style={styles.billHeader}>
                   <View
                     style={[styles.billIcon, { backgroundColor: theme.backgroundSelected }]}>
@@ -565,12 +633,20 @@ function BillsManager() {
 
                 <BillStatusPill days={daysUntilDue(bill.nextDue)} />
 
-                <Button
-                  title="Mark as paid"
-                  variant="secondary"
-                  icon="checkmark-circle-outline"
-                  onPress={() => setPayTarget(bill)}
-                />
+                {paid && bill.lastPaidOn ? (
+                  <View style={styles.paidRow}>
+                    <Ionicons name="checkmark-circle" size={18} color={theme.success} />
+                    <ThemedText type="smallBold" style={{ color: theme.success }}>
+                      Paid on {formatPaidDate(bill.lastPaidOn)}
+                    </ThemedText>
+                  </View>
+                ) : (
+                  <Button
+                    title="Mark as paid"
+                    variant="secondary"
+                    onPress={() => setPayTarget(bill)}
+                  />
+                )}
                 <View style={styles.rowGap}>
                   <Button
                     title="Edit"
@@ -593,22 +669,88 @@ function BillsManager() {
         </View>
       )}
 
+      <View style={styles.historySection}>
+        <ThemedText type="smallBold">Payment history</ThemedText>
+
+        {payments ? (
+          <ThemedText type="caption" themeColor="textSecondary">
+            Paid this month: {formatMoney(paymentsThisMonthTotal(payments), currency)}
+          </ThemedText>
+        ) : null}
+
+        {paymentsError ? (
+          <View
+            style={[
+              styles.errorBanner,
+              { backgroundColor: theme.dangerSoft, borderColor: theme.danger },
+            ]}>
+            <Ionicons name="alert-circle" size={16} color={theme.danger} />
+            <ThemedText type="small" style={[styles.grow, { color: theme.danger }]}>
+              {paymentsError}
+            </ThemedText>
+            <Button title="Try again" variant="ghost" onPress={reload} />
+          </View>
+        ) : null}
+
+        {payments && payments.length === 0 ? (
+          <Card style={styles.empty}>
+            <Ionicons name="receipt-outline" size={32} color={theme.textSecondary} />
+            <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
+              No payments yet. Bills you mark as paid will show up here.
+            </ThemedText>
+          </Card>
+        ) : null}
+
+        {shownPayments.length > 0 ? (
+          <View style={styles.list}>
+            {shownPayments.map((payment) => {
+              const categoryInfo = SPENDING_CATEGORIES.find(
+                (item) => item.id === payment.category,
+              );
+              return (
+                <Card key={payment.id} style={styles.paymentRow}>
+                  <View
+                    style={[styles.billIcon, { backgroundColor: theme.backgroundSelected }]}>
+                    <Ionicons
+                      name={categoryInfo?.icon ?? 'receipt-outline'}
+                      size={18}
+                      color={theme.primary}
+                    />
+                  </View>
+                  <View style={styles.grow}>
+                    <ThemedText type="smallBold">{payment.title}</ThemedText>
+                    <ThemedText type="caption" themeColor="textSecondary">
+                      Paid {formatPaidDate(payment.paidOn)} · Due{' '}
+                      {formatPaidDate(payment.dueDate)}
+                    </ThemedText>
+                  </View>
+                  <ThemedText type="smallBold">
+                    {formatMoney(payment.amountCents, currency)}
+                  </ThemedText>
+                </Card>
+              );
+            })}
+          </View>
+        ) : null}
+
+        {hasMorePayments ? (
+          <Button
+            title="Show all"
+            variant="secondary"
+            icon="chevron-down"
+            onPress={() => setShowAllPayments(true)}
+          />
+        ) : null}
+      </View>
+
       <ConfirmDialog
         visible={payTarget !== null}
         title="Mark as paid?"
-        message={
-          payTarget
-            ? `No real money is sent. Add ${formatMoney(payTarget.amountCents, currency)} to today's spending, or only move the due date if you already logged it.`
-            : ''
-        }
-        confirmLabel="Add to today's spending"
-        alternateLabel="Only move the due date"
+        message="This moves the bill to its next due date and saves it to your payment history. Bills don't count against your spending budget. No real money is sent."
+        confirmLabel="Mark as paid"
         busy={busy}
         onConfirm={() => {
-          void handlePay(true);
-        }}
-        onAlternate={() => {
-          void handlePay(false);
+          void handlePay();
         }}
         onCancel={() => {
           if (!busy) {
@@ -715,6 +857,20 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  paidRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingVertical: Spacing.one,
+  },
+  historySection: {
+    gap: Spacing.two,
+  },
+  paymentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
   },
   rowGap: {
     flexDirection: 'row',

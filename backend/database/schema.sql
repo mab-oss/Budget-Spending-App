@@ -62,3 +62,17 @@ CREATE TABLE IF NOT EXISTS bills (
   due_day INT NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+-- One row each time a bill is marked as paid. bill_id has no link to bills,
+-- so the history stays after a bill is deleted.
+CREATE TABLE IF NOT EXISTS bill_payments (
+  id CHAR(36) NOT NULL PRIMARY KEY,
+  user_id CHAR(36) NOT NULL,
+  bill_id CHAR(36) NOT NULL,
+  title VARCHAR(100) NOT NULL,
+  category VARCHAR(20) NOT NULL,
+  amount_cents INT NOT NULL,
+  due_date DATE NOT NULL,
+  paid_on DATE NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);

@@ -1,11 +1,14 @@
-import type { Bill } from '../bills-api';
+import type { Bill, BillPayment } from '../bills-api';
 import {
   billStatus,
   billsDueSoon,
   daysUntilDue,
   formatDueDate,
   formatDueDateInput,
+  formatPaidDate,
+  isBillPaid,
   parseDueDateInput,
+  paymentsThisMonthTotal,
   sortBillsByDue,
 } from '../bills';
 
@@ -49,6 +52,12 @@ describe('formatDueDateInput', () => {
 describe('formatDueDate', () => {
   it('shows a friendly date', () => {
     expect(formatDueDate('2026-12-08')).toBe('Dec 8, 2026');
+  });
+});
+
+describe('formatPaidDate', () => {
+  it('shows a short paid date', () => {
+    expect(formatPaidDate('2026-12-08')).toBe('Dec 8');
   });
 });
 
@@ -101,6 +110,7 @@ describe('sortBillsByDue', () => {
     frequency: 'monthly',
     nextDue,
     daysUntilDue: 0,
+    lastPaidOn: null,
   });
 
   it('puts the soonest bill first and does not change the input', () => {
@@ -119,6 +129,67 @@ describe('sortBillsByDue', () => {
   });
 });
 
+describe('isBillPaid', () => {
+  const today = new Date(2026, 11, 8, 12);
+  const bill = (lastPaidOn: string | null, nextDue: string): Bill => ({
+    id: 'bill',
+    title: 'Netflix',
+    category: 'subscriptions',
+    amountCents: 1000,
+    frequency: 'monthly',
+    nextDue,
+    daysUntilDue: 0,
+    lastPaidOn,
+  });
+
+  it('is paid when it was marked paid and the next due date is ahead', () => {
+    expect(isBillPaid(bill('2026-12-08', '2027-01-08'), today)).toBe(true);
+  });
+
+  it('is not paid when it was never paid', () => {
+    expect(isBillPaid(bill(null, '2027-01-08'), today)).toBe(false);
+  });
+
+  it('is not paid when the next due date is today or past', () => {
+    expect(isBillPaid(bill('2026-12-08', '2026-12-08'), today)).toBe(false);
+    expect(isBillPaid(bill('2026-12-08', '2026-12-01'), today)).toBe(false);
+  });
+});
+
+describe('paymentsThisMonthTotal', () => {
+  const today = new Date(2026, 11, 12, 12);
+  const payment = (paidOn: string, amountCents: number): BillPayment => ({
+    id: paidOn,
+    billId: 'bill',
+    title: 'Netflix',
+    category: 'subscriptions',
+    amountCents,
+    dueDate: paidOn,
+    paidOn,
+  });
+
+  it('adds up payments from this month', () => {
+    expect(
+      paymentsThisMonthTotal(
+        [payment('2026-12-01', 1000), payment('2026-12-31', 500)],
+        today,
+      ),
+    ).toBe(1500);
+  });
+
+  it('leaves out last month', () => {
+    expect(paymentsThisMonthTotal([payment('2026-11-30', 1000)], today)).toBe(0);
+  });
+
+  it('leaves out the same day last year', () => {
+    expect(paymentsThisMonthTotal([payment('2025-12-12', 1000)], today)).toBe(0);
+  });
+
+  it('is zero with no payments', () => {
+    expect(paymentsThisMonthTotal([], today)).toBe(0);
+  });
+});
+
 describe('billsDueSoon', () => {
   const today = new Date(2026, 11, 8, 12);
   const bill = (id: string, nextDue: string): Bill => ({
@@ -129,6 +200,7 @@ describe('billsDueSoon', () => {
     frequency: 'monthly',
     nextDue,
     daysUntilDue: 0,
+    lastPaidOn: null,
   });
 
   it('includes overdue bills', () => {

@@ -16,11 +16,26 @@ export interface Bill {
   nextDue: string;
   /** Negative when the bill is overdue. */
   daysUntilDue: number;
+  /** YYYY-MM-DD of the last payment, or null when it was never paid. */
+  lastPaidOn: string | null;
 }
 
 export interface BillsResponse {
   monthlyTotalCents: number;
   bills: Bill[];
+}
+
+/** One bill payment from the backend's history. */
+export interface BillPayment {
+  id: string;
+  billId: string;
+  title: string;
+  category: SpendingCategory;
+  amountCents: number;
+  /** YYYY-MM-DD */
+  dueDate: string;
+  /** YYYY-MM-DD */
+  paidOn: string;
 }
 
 export interface BillInput {
@@ -44,6 +59,11 @@ export async function fetchBills(): Promise<BillsResponse> {
   return apiRequest<BillsResponse>(withToday('/bills'));
 }
 
+/** Every bill marked as paid, newest first. */
+export async function fetchPayments(): Promise<BillPayment[]> {
+  return apiRequest<BillPayment[]>(withToday('/bills/payments'));
+}
+
 export async function createBill(input: BillInput): Promise<Bill> {
   return apiRequest<Bill>(withToday('/bills'), { method: 'POST', body: input });
 }
@@ -57,16 +77,12 @@ export async function deleteBill(id: string): Promise<void> {
 }
 
 /**
- * Marks a bill as paid. The backend moves it to the next due date, and adds it
- * to today's spending unless addToSpending is false (already logged).
+ * Marks a bill as paid. The backend moves it to its next due date and saves the
+ * payment to the bill's history. It never adds to spending.
  */
-export async function payBill(
-  id: string,
-  dueDate: string,
-  addToSpending: boolean,
-): Promise<Bill> {
+export async function payBill(id: string, dueDate: string): Promise<Bill> {
   return apiRequest<Bill>(withToday(`${billPath(id)}/pay`), {
     method: 'POST',
-    body: { dueDate, addToSpending },
+    body: { dueDate },
   });
 }

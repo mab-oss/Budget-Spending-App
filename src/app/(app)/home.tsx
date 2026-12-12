@@ -8,6 +8,7 @@ import { BillsDueCard } from '@/components/bills-due-card';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { LoadError } from '@/components/load-error';
+import { OverBudgetAlert } from '@/components/over-budget-alert';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
 import { PrizeWheel } from '@/components/prize-wheel';
@@ -51,21 +52,34 @@ export default function HomeScreen() {
   } = useApp();
 
   const [wheelOpenedByUser, setWheelOpenedByUser] = useState(false);
-  const banner = notice?.message ?? null;
-  const wheelOpen = wheelOpenedByUser || (notice?.wheel ?? false);
+  const overBudget = notice?.overBudget ?? null;
+  const warningOpen = overBudget !== null;
+  const banner = notice && !overBudget ? notice.message : null;
+  const wheelOpen = wheelOpenedByUser || ((notice?.wheel ?? false) && !warningOpen);
 
   useEffect(() => {
-    if (!notice || wheelOpen) {
+    if (!notice || wheelOpen || warningOpen) {
       return;
     }
     const timer = setTimeout(() => clearNotice(), 7000);
     return () => clearTimeout(timer);
-  }, [notice, wheelOpen, clearNotice]);
+  }, [notice, wheelOpen, warningOpen, clearNotice]);
 
   const openWheel = () => setWheelOpenedByUser(true);
   const closeWheel = () => {
     setWheelOpenedByUser(false);
     clearNotice();
+  };
+  const dismissWarning = () => {
+    // A spin earned by this save waits until the warning is out of the way.
+    if (notice?.wheel) {
+      setWheelOpenedByUser(true);
+    }
+    clearNotice();
+  };
+  const editToday = () => {
+    clearNotice();
+    router.push('/checkin');
   };
 
   if (!ready || !settings || !currentPeriod) {
@@ -92,6 +106,12 @@ export default function HomeScreen() {
   );
   const nextRewardProgress =
     FIRST_REWARD.costPoints > 0 ? Math.min(1, quest.points / FIRST_REWARD.costPoints) : 1;
+  const periodWord = overBudget?.periodType === 'weekly' ? 'this week' : 'today';
+  const overBudgetMessage = overBudget
+    ? `You've spent ${formatMoney(overBudget.spentCents, currency)} of your ${formatMoney(overBudget.budgetCents, currency)} budget ${periodWord}, ${formatMoney(overBudget.overByCents, currency)} over. ${
+        periodWord === 'this week' ? 'This week' : 'Today'
+      } won't count as a win unless you lower it.`
+    : '';
   const loggingUnit = loggingStreak.current === 1 ? 'day in a row' : 'days in a row';
   const winUnit =
     settings.periodType === 'weekly'
@@ -361,6 +381,13 @@ export default function HomeScreen() {
           </View>
         )}
       </View>
+
+      <OverBudgetAlert
+        visible={warningOpen}
+        message={overBudgetMessage}
+        onDismiss={dismissWarning}
+        onEdit={editToday}
+      />
 
       <PrizeWheel
         visible={wheelOpen}

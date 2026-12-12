@@ -88,26 +88,35 @@ export function runSuite(openDatabase) {
       title: 'Car insurance', category: 'transportation', amountCents: 60000, frequency: 'yearly', nextDue: '2027-03-01',
     });
     assert.equal(bill.daysUntilDue, 2);
+    assert.equal(bill.lastPaidOn, null);
     const list = (await call('GET', '/bills')).data;
     assert.equal(list.monthlyTotalCents, 6200);
     assert.equal(list.bills[0].title, 'Music');
-    assert.equal((await call('GET', '/budget')).data.leftToSpendCents, 12300);
+    // Bills do not count against the spending budget
+    assert.equal((await call('GET', '/budget')).data.leftToSpendCents, 13500);
 
     const pay = () => call('POST', `/bills/${bill.id}/pay`, { dueDate: '2026-12-11' });
     const results = await Promise.all([pay(), pay()]);
     assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
     const budget = (await call('GET', '/budget')).data;
-    assert.equal(budget.billsDueCents, 0);
-    assert.equal(budget.spentCents, 7700);
-    assert.equal(budget.leftToSpendCents, 12300); // paying does not count the bill twice
+    assert.equal(budget.spentCents, 6500); // paying a bill is not spending
+    assert.equal(budget.leftToSpendCents, 13500);
 
-    const skip = await call('POST', `/bills/${bill.id}/pay`, { dueDate: '2027-01-11', addToSpending: false });
-    assert.equal(skip.data.nextDue, '2027-02-11');
-    assert.equal((await call('GET', '/budget')).data.spentCents, 7700);
+    const next = await call('POST', `/bills/${bill.id}/pay`, { dueDate: '2027-01-11' });
+    assert.equal(next.data.nextDue, '2027-02-11');
+    assert.equal(next.data.lastPaidOn, '2026-12-09');
+    assert.equal((await call('GET', '/bills')).data.bills.find((b) => b.id === bill.id).lastPaidOn, '2026-12-09');
+    const payments = (await call('GET', '/bills/payments')).data;
+    assert.equal(payments.length, 2);
+    assert.deepEqual(payments.map((p) => p.dueDate).sort(), ['2026-12-11', '2027-01-11']);
+    assert.equal(payments[0].title, 'Music');
+    assert.equal(payments[0].amountCents, 1200);
+    assert.equal(payments[0].paidOn, '2026-12-09');
     const edited = await call('PUT', `/bills/${bill.id}`, { ...music, amountCents: 1500, nextDue: '2026-12-01' });
     assert.equal(edited.data.daysUntilDue, -8);
     assert.equal((await call('DELETE', `/bills/${bill.id}`)).status, 200);
     assert.equal((await call('GET', '/bills')).data.bills.length, 1);
+    assert.equal((await call('GET', '/bills/payments')).data.length, 2); // history stays after delete
   });
 
   test('savings: add, withdraw, never below zero', async () => {
@@ -130,6 +139,7 @@ export function runSuite(openDatabase) {
     assert.equal((await call('POST', `/savings/${goal.id}/add`, { amountCents: 1 }, other)).status, 404);
     assert.equal((await call('POST', `/bills/${bill.id}/pay`, { dueDate: bill.nextDue }, other)).status, 404);
     assert.equal((await call('DELETE', `/bills/${bill.id}`, undefined, other)).status, 404);
+    assert.deepEqual((await call('GET', '/bills/payments', undefined, other)).data, []);
   });
 
   test('reset: deletes only your own spending and budget', async () => {

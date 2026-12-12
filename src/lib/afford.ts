@@ -1,7 +1,6 @@
 export interface AffordabilityInput {
   budgetCents: number;
   spentCents: number;
-  billsDueCents?: number;
   amountCents: number;
 }
 
@@ -12,14 +11,13 @@ export interface Affordability {
   withinBudget: boolean;
 }
 
-/** Left to spend = budget - spent - bills due. Then subtract this purchase. */
+/** Left to spend = budget - spent. Then subtract this purchase. */
 export function computeAffordability({
   budgetCents,
   spentCents,
-  billsDueCents = 0,
   amountCents,
 }: AffordabilityInput): Affordability {
-  const leftToSpendCents = budgetCents - spentCents - billsDueCents;
+  const leftToSpendCents = budgetCents - spentCents;
   const leftAfterCents = leftToSpendCents - amountCents;
   return {
     leftToSpendCents,

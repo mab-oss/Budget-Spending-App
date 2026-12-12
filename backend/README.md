@@ -29,21 +29,24 @@ Add `?today=YYYY-MM-DD` to any request so "today" matches the user's device.
 | GET /api/spending | ?from= &to= (optional) | Spending by day |
 | PUT /api/spending/2026-12-08 | amounts: { groceries: 2500 } | Saves one day, replacing what was there |
 | DELETE /api/spending | | Deletes all of your spending |
-| GET /api/budget | | Budget, spent, bills due, left to spend |
+| GET /api/budget | | Budget, spent and left to spend |
 | POST /api/budget/check | amountCents | Can I afford this? Saves nothing |
 | GET, POST /api/savings | title, targetCents, targetDate (optional) | Savings goals |
 | POST /api/savings/ID/add | amountCents (negative takes money out) | Adds to a goal |
 | DELETE /api/savings/ID | | Deletes a goal |
 | GET, POST /api/bills | title, category, amountCents, frequency, nextDue | Subscriptions and bills, soonest first |
 | PUT /api/bills/ID | same fields as POST | Edits a bill |
-| POST /api/bills/ID/pay | dueDate, addToSpending (optional) | Marks as paid, moves to the next due date |
+| POST /api/bills/ID/pay | dueDate | Marks as paid, moves to the next due date, saves it to the payment history |
+| GET /api/bills/payments | | Every bill marked as paid, newest first |
+
+Each bill also has `lastPaidOn`: the date it was last marked as paid, or `null`.
 | DELETE /api/bills/ID | | Stops tracking a bill |
 
 `frequency` is weekly, monthly or yearly.
 
 ## Good to know
 
-- Left to spend = budget - spent - unpaid bills due by the end of the current day or week.
+- Left to spend = budget - spent this day or week. Bills are tracked on their own and never count against the budget or the win streak.
 - Paying or deleting a bill only updates the app. It moves no real money and does not cancel the real subscription.
 - The sign-up form's date of birth is not stored, because no feature uses it.
 - Streaks, spins and rewards are still handled in the app, not here.

@@ -195,7 +195,7 @@ async function deleteSpending({ db, user }) {
 
 // ---------- Check your budget before spending ----------
 
-/** Left to spend = budget - already spent - unpaid bills due by the end of this day or week. */
+/** Left to spend = budget - already spent this day or week. Bills are tracked separately. */
 async function getBudget(ctx) {
   const { db, user, today } = ctx;
   const settings = await getSettings(ctx);
@@ -205,20 +205,14 @@ async function getBudget(ctx) {
     'SELECT COALESCE(SUM(amount_cents), 0) AS total FROM spending WHERE user_id = ? AND spent_on >= ? AND spent_on <= ?',
     [user.id, period.start, period.end],
   );
-  const [due] = await db.all(
-    'SELECT COALESCE(SUM(amount_cents), 0) AS total FROM bills WHERE user_id = ? AND next_due <= ?',
-    [user.id, period.end],
-  );
   const spentCents = Number(spent.total);
-  const billsDueCents = Number(due.total);
   return {
     periodType: settings.periodType,
     periodStart: period.start,
     periodEnd: period.end,
     budgetCents: settings.budgetCents,
     spentCents,
-    billsDueCents,
-    leftToSpendCents: settings.budgetCents - spentCents - billsDueCents,
+    leftToSpendCents: settings.budgetCents - spentCents,
   };
 }
 
@@ -290,6 +284,10 @@ async function deleteGoal({ db, user, params }) {
 
 // ---------- Subscriptions and bills ----------
 
+// Every bill column, plus the date it was last marked as paid
+const BILL_COLUMNS = `bills.*, (SELECT MAX(paid_on) FROM bill_payments
+  WHERE bill_payments.bill_id = bills.id AND bill_payments.user_id = bills.user_id) AS last_paid_on`;
+
 function showBill(row, today) {
   return {
     id: row.id,
@@ -299,6 +297,7 @@ function showBill(row, today) {
     frequency: row.frequency,
     nextDue: row.next_due,
     daysUntilDue: daysBetween(today, row.next_due), // negative = overdue
+    lastPaidOn: row.last_paid_on ?? null, // when it was last marked as paid, or null
   };
 }
 
@@ -315,13 +314,13 @@ function readBill(body) {
 }
 
 async function findBill(db, user, id) {
-  const [row] = await db.all('SELECT * FROM bills WHERE id = ? AND user_id = ?', [id, user.id]);
+  const [row] = await db.all(`SELECT ${BILL_COLUMNS} FROM bills WHERE id = ? AND user_id = ?`, [id, user.id]);
   if (!row) throw new ApiError(404, 'Bill not found.');
   return row;
 }
 
 async function listBills({ db, user, today }) {
-  const rows = await db.all('SELECT * FROM bills WHERE user_id = ? ORDER BY next_due, title', [user.id]);
+  const rows = await db.all(`SELECT ${BILL_COLUMNS} FROM bills WHERE user_id = ? ORDER BY next_due, title`, [user.id]);
   const perYear = { weekly: 52, monthly: 12, yearly: 1 };
   const yearly = rows.reduce((sum, row) => sum + row.amount_cents * perYear[row.frequency], 0);
   return { monthlyTotalCents: Math.round(yearly / 12), bills: rows.map((row) => showBill(row, today)) };
@@ -351,9 +350,9 @@ async function updateBill({ db, user, body, params, today }) {
 }
 
 /**
- * Marks a bill as paid: moves it to the next due date and logs it as today's spending.
+ * Marks a bill as paid: moves it to the next due date and saves it in the payment history.
+ * Bills are not spending, so this never changes the budget or the win streak.
  * This only updates the app. It does not send any real money.
- * Send addToSpending: false if the payment was already logged on the check-in screen.
  */
 async function payBill({ db, user, body, params, today }) {
   const bill = await findBill(db, user, params[0]);
@@ -365,19 +364,30 @@ async function payBill({ db, user, body, params, today }) {
       nextDueDate(bill.next_due, bill.frequency, bill.due_day), bill.id, user.id, bill.next_due,
     ]);
     if (changed === 0) throw alreadyPaid;
-    if (body.addToSpending === false) return;
-    const spendingKey = [user.id, today, bill.category];
-    const added = await tx.run(
-      'UPDATE spending SET amount_cents = amount_cents + ? WHERE user_id = ? AND spent_on = ? AND category = ?',
-      [bill.amount_cents, ...spendingKey],
+    await tx.run(
+      `INSERT INTO bill_payments (id, user_id, bill_id, title, category, amount_cents, due_date, paid_on)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [randomUUID(), user.id, bill.id, bill.title, bill.category, bill.amount_cents, bill.next_due, today],
     );
-    if (added === 0) {
-      await tx.run('INSERT INTO spending (user_id, spent_on, category, amount_cents) VALUES (?, ?, ?, ?)', [
-        ...spendingKey, bill.amount_cents,
-      ]);
-    }
   });
   return showBill(await findBill(db, user, bill.id), today);
+}
+
+/** Every bill marked as paid, newest first. */
+async function listPayments({ db, user }) {
+  const rows = await db.all(
+    'SELECT * FROM bill_payments WHERE user_id = ? ORDER BY paid_on DESC, due_date DESC, title',
+    [user.id],
+  );
+  return rows.map((row) => ({
+    id: row.id,
+    billId: row.bill_id,
+    title: row.title,
+    category: row.category,
+    amountCents: row.amount_cents,
+    dueDate: row.due_date,
+    paidOn: row.paid_on,
+  }));
 }
 
 async function deleteBill({ db, user, params }) {
@@ -417,6 +427,7 @@ const PRIVATE_ROUTES = [
   ['DELETE', /^\/api\/savings\/([\w-]+)$/, deleteGoal],
   ['GET', /^\/api\/bills$/, listBills],
   ['POST', /^\/api\/bills$/, createBill],
+  ['GET', /^\/api\/bills\/payments$/, listPayments],
   ['PUT', /^\/api\/bills\/([\w-]+)$/, updateBill],
   ['POST', /^\/api\/bills\/([\w-]+)\/pay$/, payBill],
   ['DELETE', /^\/api\/bills\/([\w-]+)$/, deleteBill],
