@@ -960,7 +960,54 @@ git commit -m "Add payment history to Bills page"
 git push -u origin bill-history
 ```
 
-Then on GitHub: created the pull request, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
+Then on GitHub: merged pull request #4, which also held the changes from #3, with **Create a merge commit**. Then ran `git switch main` and `git pull`.
+
+- Problem: `git pull` said "Already up to date" twice. Cause: the pull requests were created but not merged yet. Fix: clicked **Merge pull request** and **Confirm merge**, and checked for the purple **Merged** label before pulling.
+
+### 33. Add an "Almost there" card for badges - code written, browser test still to do
+
+```powershell
+git switch -c reward-reminder
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Show an "Almost there" card on Home when a win badge is close.
+Read src/lib/rewards.ts, src/lib/__tests__/rewards.test.ts,
+src/constants/rewards.ts, src/store/app-context.tsx
+and src/app/(app)/home.tsx first.
+
+1. Add a pure function to src/lib/rewards.ts that takes the current win
+   streak, the best win streak and the period type. It returns the next
+   locked badge and how many more wins in a row are needed
+   (the badge's threshold minus the current streak), or null if every
+   badge is unlocked.
+2. On Home, right below the two streak cards, show a small card only when
+   1 or 2 more wins are needed:
+   "Almost there! 1 more winning day unlocks Hot Streak."
+   Use "days" or "weeks" for the period type, and "day" or "week" for 1.
+   Use the badge's icon and the warning color, and a "View badges" link
+   that opens /rewards.
+3. Do not show it when 3 or more wins are needed, or every badge is
+   unlocked.
+4. Do not save anything new, and do not change how badges unlock.
+5. Add tests for: 1 away, 2 away, 3 away, all unlocked, weekly budgets,
+   and a current streak lower than the best streak.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 4 minutes. It reported no typecheck or lint errors and 183 of 183 tests passed.
+- Claude reviewed the code and fixed the wording: "1 more winning day unlocks" but "2 more winning days unlock". Typecheck passes.
 
 ## Ideas for later
 
@@ -969,7 +1016,6 @@ My ideas, not started yet:
 - Personal info for the account in Settings
 - Scan bar codes
 - Savings reminder or notification
-- "Close to a reward" notification
 - Profile avatar icon
 - Better layout and look for the phone app
 - Color options for the background

@@ -21,6 +21,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatMoney } from '@/lib/money';
 import { formatPeriodLabel } from '@/lib/periods';
+import { getAlmostThereReward } from '@/lib/rewards';
 import { formatDayLabel } from '@/lib/spending';
 import { nextSpinMilestone } from '@/lib/spins';
 import { useApp } from '@/store/app-context';
@@ -121,6 +122,19 @@ export default function HomeScreen() {
       : streak.current === 1
         ? 'day under budget'
         : 'days under budget';
+  const almostThere = getAlmostThereReward(
+    streak.current,
+    streak.best,
+    settings.periodType,
+  );
+  const almostThereUnit =
+    settings.periodType === 'weekly'
+      ? almostThere?.winsNeeded === 1
+        ? 'week'
+        : 'weeks'
+      : almostThere?.winsNeeded === 1
+        ? 'day'
+        : 'days';
 
   return (
     <Page>
@@ -282,6 +296,43 @@ export default function HomeScreen() {
           </ThemedText>
         </Card>
       </View>
+
+      {almostThere && almostThere.winsNeeded >= 1 && almostThere.winsNeeded <= 2 ? (
+        <Card tone="warning" style={styles.almostCard}>
+          <View style={styles.rewardHeader}>
+            <View style={[styles.rewardIcon, { backgroundColor: theme.warningSoft }]}>
+              <Ionicons
+                name={almostThere.reward.icon as keyof typeof Ionicons.glyphMap}
+                size={18}
+                color={theme.warning}
+              />
+            </View>
+            <View style={styles.grow}>
+              <ThemedText type="smallBold" style={{ color: theme.warning }}>
+                Almost there!
+              </ThemedText>
+              <ThemedText type="caption" themeColor="textSecondary">
+                {almostThere.winsNeeded} more winning {almostThereUnit}{' '}
+                {almostThere.winsNeeded === 1 ? 'unlocks' : 'unlock'}{' '}
+                {almostThere.reward.title}.
+              </ThemedText>
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => router.push('/rewards')}
+            style={({ pressed }) => [
+              styles.almostLink,
+              webCursor,
+              { opacity: pressed ? 0.7 : 1 },
+            ]}>
+            <ThemedText type="smallBold" style={{ color: theme.primary }}>
+              View badges
+            </ThemedText>
+            <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+          </Pressable>
+        </Card>
+      ) : null}
 
       <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
         {daysToSpin === 0
@@ -452,6 +503,13 @@ const styles = StyleSheet.create({
   },
   statGrid: { flexDirection: 'row', gap: Spacing.three },
   statCard: { flex: 1, gap: Spacing.one },
+  almostCard: { gap: Spacing.two },
+  almostLink: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.half,
+    alignSelf: 'flex-start',
+  },
   rewardHeader: {
     flexDirection: 'row',
     alignItems: 'center',
