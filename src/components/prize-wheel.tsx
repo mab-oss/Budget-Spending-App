@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
 import { WHEEL_PRIZES, type WheelPrize } from '@/constants/wheel';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useTheme } from '@/hooks/use-theme';
 
 const WHEEL_SIZE = 240;
@@ -26,6 +27,7 @@ type Phase = 'idle' | 'spinning' | 'won';
 
 export function PrizeWheel({ visible, spins, onSpin, onClose }: PrizeWheelProps) {
   const theme = useTheme();
+  const reduceMotion = useReduceMotion();
   const [phase, setPhase] = useState<Phase>('idle');
   const [wonPrize, setWonPrize] = useState<WheelPrize | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,15 +69,21 @@ export function PrizeWheel({ visible, spins, onSpin, onClose }: PrizeWheelProps)
 
       setWonPrize(prize);
       setPhase('spinning');
-      Animated.timing(rotation, {
-        toValue: target,
-        duration: 3200,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
-      }).start(() => {
+      const finishSpin = () => {
         setRotationTotal(target);
         setPhase('won');
-      });
+      };
+      if (reduceMotion) {
+        rotation.setValue(target);
+        finishSpin();
+      } else {
+        Animated.timing(rotation, {
+          toValue: target,
+          duration: 3200,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: false,
+        }).start(finishSpin);
+      }
     } catch (spinError) {
       setError(
         spinError instanceof Error && spinError.message
@@ -217,36 +225,29 @@ export function PrizeWheel({ visible, spins, onSpin, onClose }: PrizeWheelProps)
 
           <View style={styles.actions}>
             {phase === 'won' ? (
-              spins > 0 ? (
+              <Button title="Done" onPress={handleClose} style={styles.flex} />
+            ) : (
+              <>
                 <Button
-                  title="Spin again"
-                  icon="refresh"
-                  onPress={() => setPhase('idle')}
+                  title="Spin now"
+                  icon="play"
+                  onPress={() => {
+                    void handleSpin();
+                  }}
+                  loading={waiting}
+                  disabled={spinDisabled}
                   style={styles.flex}
                 />
-              ) : (
-                <Button title="Done" onPress={handleClose} style={styles.flex} />
-              )
-            ) : (
-              <Button
-                title="Spin now"
-                icon="play"
-                onPress={() => {
-                  void handleSpin();
-                }}
-                loading={waiting}
-                disabled={spinDisabled}
-                style={styles.flex}
-              />
+                {!waiting ? (
+                  <Button
+                    title="Spin later"
+                    variant="ghost"
+                    onPress={handleLater}
+                    style={styles.flex}
+                  />
+                ) : null}
+              </>
             )}
-            {!waiting ? (
-              <Button
-                title={phase === 'won' ? 'Close' : 'Spin later'}
-                variant="ghost"
-                onPress={handleClose}
-                style={styles.flex}
-              />
-            ) : null}
           </View>
         </Pressable>
       </Pressable>
