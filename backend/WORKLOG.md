@@ -747,3 +747,48 @@ git add .
 git commit -m "Fix History wording and update work log"
 git push
 ```
+
+## December 12, 2026
+
+### 29. Merged pull request #2 into main
+
+My group did not review the pull request for a week, so I merged it myself. GitHub showed no conflicts, and nothing had changed on `main` since I started.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Save ideas for later in work log"
+git push
+```
+
+On GitHub: left a comment, then chose **Create a merge commit** and **Confirm merge**.
+
+```powershell
+git switch main
+git pull
+```
+
+## Ideas for later
+
+My ideas, not started yet:
+
+- Personal info for the account in Settings
+- Scan bar codes
+- History of bills paid
+- Savings reminder or notification
+- "Close to a reward" notification
+- Profile avatar icon
+- Better layout and look for the phone app
+- Color options for the background
+
+Waiting on the group:
+
+- Can pull request #2 be merged?
+- Should paying bills count against the budget and win streak?
+- Should each day keep the budget it had?
+
+Waiting on the instructor:
+
+- Does the app have to run on a real phone?
+- Is MySQL okay instead of SQLite?
+- Is this much AI help okay?
