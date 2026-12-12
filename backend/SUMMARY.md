@@ -37,7 +37,8 @@ For what each piece of code does, see [CODE-GUIDE.md](CODE-GUIDE.md).
 | 18 | Polish pass (spacing, loading and error messages) | #12 |
 | 19 | App icon | #13 |
 | 20 | Runs on my Android phone with Expo Go; header below the status bar | #14 |
-| 21 | Screens stay above the phone's bottom buttons | in progress |
+| 21 | Screens stay above the phone's bottom buttons | #15 |
+| 22 | Splash screen | in progress |
 
 ## Backend in numbers
 

@@ -1544,12 +1544,13 @@ Result:
 
 Pushed `phone-support`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
 
-### 43. Keep screens above the phone's bottom buttons - in progress
+### 43. Keep screens above the phone's bottom buttons - done
 
 - Checked on my phone: the header now sits below the clock and battery on Home, Settings and Log spending.
 - Problem: on Log spending, the Save changes button was behind the phone's bottom buttons.
 - Fix: Claude made `BelowStatusBar` in `src/app/_layout.tsx` leave room at the bottom too, and removed the separate bottom spacing from the menu bar and `page.tsx` so it isn't counted twice. Typecheck and lint pass.
 - Notes: Claude added `backend/SUMMARY.md` (everything I did, start to now), more Quick commands at the top, and the phone files in `CODE-GUIDE.md`. The README section is up to date.
+- Pushed `phone-bottom-edge`, merged pull request #15 with **Create a merge commit**, then ran `git switch main` and `git pull` (main is at 77bba02).
 
 ```powershell
 git switch -c phone-bottom-edge
@@ -1558,12 +1559,23 @@ git commit -m "Keep screens above the phone's bottom buttons"
 git push -u origin phone-bottom-edge
 ```
 
+### 44. Splash screen - in progress
+
+Shows the app icon on the app's background color while the app opens (light and dark mode).
+Claude added the `expo-splash-screen` plugin to `app.json`, using `assets/images/splash-icon.png`.
+
+```powershell
+git switch -c splash-screen
+npx expo install expo-splash-screen
+npx expo start --clear
+```
+
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Category limits, for example $100 a week on restaurants
-- Payday countdown
+- Category limits, for example $100 a week on restaurants (step 46)
+- Payday countdown (next, step 45)
 - Export spending as a spreadsheet
 - Scan bar codes
 
