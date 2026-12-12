@@ -25,6 +25,19 @@ export interface BillsResponse {
   bills: Bill[];
 }
 
+/** One bill payment from the backend's history. */
+export interface BillPayment {
+  id: string;
+  billId: string;
+  title: string;
+  category: SpendingCategory;
+  amountCents: number;
+  /** YYYY-MM-DD */
+  dueDate: string;
+  /** YYYY-MM-DD */
+  paidOn: string;
+}
+
 export interface BillInput {
   title: string;
   category: SpendingCategory;
@@ -44,6 +57,11 @@ function billPath(id: string): string {
 
 export async function fetchBills(): Promise<BillsResponse> {
   return apiRequest<BillsResponse>(withToday('/bills'));
+}
+
+/** Every bill marked as paid, newest first. */
+export async function fetchPayments(): Promise<BillPayment[]> {
+  return apiRequest<BillPayment[]>(withToday('/bills/payments'));
 }
 
 export async function createBill(input: BillInput): Promise<Bill> {

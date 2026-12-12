@@ -1,6 +1,6 @@
 import { format } from 'date-fns';
 
-import type { Bill, BillFrequency } from './bills-api';
+import type { Bill, BillFrequency, BillPayment } from './bills-api';
 import { fromDateKey, toDateKey } from './periods';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -62,6 +62,19 @@ export function formatPaidDate(dateKey: string): string {
 /** Paid means it was marked paid and the next due date is still in the future. */
 export function isBillPaid(bill: Bill, today: Date = new Date()): boolean {
   return Boolean(bill.lastPaidOn) && daysUntilDue(bill.nextDue, today) > 0;
+}
+
+/** Total of the payments whose paidOn date falls in today's month. */
+export function paymentsThisMonthTotal(
+  payments: BillPayment[],
+  today: Date = new Date(),
+): number {
+  const monthKey = toDateKey(today).slice(0, 7);
+  return payments.reduce(
+    (sum, payment) =>
+      payment.paidOn.slice(0, 7) === monthKey ? sum + payment.amountCents : sum,
+    0,
+  );
 }
 
 export type BillStatusTone = 'danger' | 'warning' | 'neutral';

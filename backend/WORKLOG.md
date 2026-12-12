@@ -905,13 +905,69 @@ git push
 
 Then on GitHub: opened a pull request for `bills-not-spending`, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
 
+### 32. Added payment history to the Bills page - done
+
+```powershell
+git switch main
+git pull
+git switch -c bill-history
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Add a payment history section to the Bills page. The backend is ready.
+Read backend/README.md, listPayments in backend/src/app.js,
+src/lib/bills-api.ts, src/lib/bills.ts, src/lib/__tests__/bills.test.ts
+and src/app/(app)/bills.tsx first.
+
+1. Add fetchPayments() to src/lib/bills-api.ts for GET /bills/payments,
+   with ?today=YYYY-MM-DD like the other calls. Add a BillPayment type:
+   id, billId, title, category, amountCents, dueDate and paidOn.
+2. At the bottom of the Bills page, add a "Payment history" section.
+   Under the title, in small text: "Paid this month" and the total of the
+   payments with a paidOn date in the current month.
+3. List the payments, newest first. Each row has the category icon, name,
+   amount, and "Paid Dec 12 · Due Dec 11" in small text.
+   Show the 5 newest, then a "Show all" button that shows the rest.
+4. Load the payments with the bills, and reload them after a bill is paid.
+   Paid bills that were deleted still show in the history.
+5. If there are no payments, show "No payments yet. Bills you mark as paid
+   will show up here." If they fail to load, show the error with a
+   Try again button, without hiding the bills list.
+6. Add a pure function to src/lib/bills.ts for the month total, with tests:
+   this month, last month, the same day last year, and no payments.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide. Do not add anything for demo accounts.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 4 minutes. It reported no typecheck or lint errors and 177 of 177 tests passed.
+- Claude reviewed the code and found nothing to fix.
+- Browser test: "Paid this month" showed $400.00 for subscription, electricity, tools and Netflix ($23 + $342 + $10 + $25). Electricity was deleted and still shows in the history.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add payment history to Bills page"
+git push -u origin bill-history
+```
+
+Then on GitHub: created the pull request, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
+
 ## Ideas for later
 
 My ideas, not started yet:
 
 - Personal info for the account in Settings
 - Scan bar codes
-- History of bills paid
 - Savings reminder or notification
 - "Close to a reward" notification
 - Profile avatar icon
