@@ -18,6 +18,8 @@ import {
   daysUntilDue,
   formatDueDate,
   formatDueDateInput,
+  formatPaidDate,
+  isBillPaid,
   parseDueDateInput,
   sortBillsByDue,
   FREQUENCY_LABELS,
@@ -114,6 +116,7 @@ function BillsManager() {
 
   const [payTarget, setPayTarget] = useState<Bill | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Bill | null>(null);
+  const [paidNotice, setPaidNotice] = useState<{ id: number; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -138,6 +141,14 @@ function BillsManager() {
       cancelled = true;
     };
   }, [reloadKey]);
+
+  useEffect(() => {
+    if (!paidNotice) {
+      return;
+    }
+    const timer = setTimeout(() => setPaidNotice(null), 5000);
+    return () => clearTimeout(timer);
+  }, [paidNotice]);
 
   const reload = () => {
     setLoading(true);
@@ -232,7 +243,11 @@ function BillsManager() {
     setBusy(true);
     setActionError(null);
     try {
-      await payBill(bill.id, bill.nextDue);
+      const paid = await payBill(bill.id, bill.nextDue);
+      setPaidNotice({
+        id: Date.now(),
+        message: `${bill.title} marked as paid. Next due ${formatDueDate(paid.nextDue)}.`,
+      });
       setPayTarget(null);
       if (editingId === bill.id) {
         setFormOpen(false);
@@ -299,6 +314,27 @@ function BillsManager() {
           tracked separately from your spending budget.
         </ThemedText>
       </View>
+
+      {paidNotice ? (
+        <View
+          style={[
+            styles.errorBanner,
+            { backgroundColor: theme.successSoft, borderColor: theme.success },
+          ]}>
+          <Ionicons name="checkmark-circle" size={16} color={theme.success} />
+          <ThemedText type="small" style={[styles.grow, { color: theme.success }]}>
+            {paidNotice.message}
+          </ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss payment message"
+            onPress={() => setPaidNotice(null)}
+            hitSlop={8}
+            style={({ pressed }) => [webCursor, { opacity: pressed ? 0.6 : 1 }]}>
+            <Ionicons name="close" size={16} color={theme.success} />
+          </Pressable>
+        </View>
+      ) : null}
 
       <Card style={styles.summaryCard}>
         <View style={styles.summaryRow}>
@@ -538,8 +574,12 @@ function BillsManager() {
             const categoryInfo = SPENDING_CATEGORIES.find(
               (item) => item.id === bill.category,
             );
+            const paid = isBillPaid(bill);
             return (
-              <Card key={bill.id} style={styles.billCard}>
+              <Card
+                key={bill.id}
+                tone={paid ? 'success' : 'default'}
+                style={styles.billCard}>
                 <View style={styles.billHeader}>
                   <View
                     style={[styles.billIcon, { backgroundColor: theme.backgroundSelected }]}>
@@ -562,12 +602,20 @@ function BillsManager() {
 
                 <BillStatusPill days={daysUntilDue(bill.nextDue)} />
 
-                <Button
-                  title="Mark as paid"
-                  variant="secondary"
-                  icon="checkmark-circle-outline"
-                  onPress={() => setPayTarget(bill)}
-                />
+                {paid && bill.lastPaidOn ? (
+                  <View style={styles.paidRow}>
+                    <Ionicons name="checkmark-circle" size={18} color={theme.success} />
+                    <ThemedText type="smallBold" style={{ color: theme.success }}>
+                      Paid on {formatPaidDate(bill.lastPaidOn)}
+                    </ThemedText>
+                  </View>
+                ) : (
+                  <Button
+                    title="Mark as paid"
+                    variant="secondary"
+                    onPress={() => setPayTarget(bill)}
+                  />
+                )}
                 <View style={styles.rowGap}>
                   <Button
                     title="Edit"
@@ -704,6 +752,12 @@ const styles = StyleSheet.create({
     borderRadius: Radius.sm,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  paidRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    paddingVertical: Spacing.one,
   },
   rowGap: {
     flexDirection: 'row',

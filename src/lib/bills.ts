@@ -54,6 +54,16 @@ export function daysUntilDue(nextDue: string, today: Date = new Date()): number 
   return Math.round((to - from) / DAY_MS);
 }
 
+/** YYYY-MM-DD to a short label like "Dec 12". */
+export function formatPaidDate(dateKey: string): string {
+  return format(fromDateKey(dateKey), 'MMM d');
+}
+
+/** Paid means it was marked paid and the next due date is still in the future. */
+export function isBillPaid(bill: Bill, today: Date = new Date()): boolean {
+  return Boolean(bill.lastPaidOn) && daysUntilDue(bill.nextDue, today) > 0;
+}
+
 export type BillStatusTone = 'danger' | 'warning' | 'neutral';
 
 export interface BillStatus {

@@ -82,6 +82,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.one,
   },
   flex: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 1,
   },
 });

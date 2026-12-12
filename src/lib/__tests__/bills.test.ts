@@ -5,6 +5,8 @@ import {
   daysUntilDue,
   formatDueDate,
   formatDueDateInput,
+  formatPaidDate,
+  isBillPaid,
   parseDueDateInput,
   sortBillsByDue,
 } from '../bills';
@@ -49,6 +51,12 @@ describe('formatDueDateInput', () => {
 describe('formatDueDate', () => {
   it('shows a friendly date', () => {
     expect(formatDueDate('2026-12-08')).toBe('Dec 8, 2026');
+  });
+});
+
+describe('formatPaidDate', () => {
+  it('shows a short paid date', () => {
+    expect(formatPaidDate('2026-12-08')).toBe('Dec 8');
   });
 });
 
@@ -101,6 +109,7 @@ describe('sortBillsByDue', () => {
     frequency: 'monthly',
     nextDue,
     daysUntilDue: 0,
+    lastPaidOn: null,
   });
 
   it('puts the soonest bill first and does not change the input', () => {
@@ -119,6 +128,33 @@ describe('sortBillsByDue', () => {
   });
 });
 
+describe('isBillPaid', () => {
+  const today = new Date(2026, 11, 8, 12);
+  const bill = (lastPaidOn: string | null, nextDue: string): Bill => ({
+    id: 'bill',
+    title: 'Netflix',
+    category: 'subscriptions',
+    amountCents: 1000,
+    frequency: 'monthly',
+    nextDue,
+    daysUntilDue: 0,
+    lastPaidOn,
+  });
+
+  it('is paid when it was marked paid and the next due date is ahead', () => {
+    expect(isBillPaid(bill('2026-12-08', '2027-01-08'), today)).toBe(true);
+  });
+
+  it('is not paid when it was never paid', () => {
+    expect(isBillPaid(bill(null, '2027-01-08'), today)).toBe(false);
+  });
+
+  it('is not paid when the next due date is today or past', () => {
+    expect(isBillPaid(bill('2026-12-08', '2026-12-08'), today)).toBe(false);
+    expect(isBillPaid(bill('2026-12-08', '2026-12-01'), today)).toBe(false);
+  });
+});
+
 describe('billsDueSoon', () => {
   const today = new Date(2026, 11, 8, 12);
   const bill = (id: string, nextDue: string): Bill => ({
@@ -129,6 +165,7 @@ describe('billsDueSoon', () => {
     frequency: 'monthly',
     nextDue,
     daysUntilDue: 0,
+    lastPaidOn: null,
   });
 
   it('includes overdue bills', () => {

@@ -768,7 +768,7 @@ git switch main
 git pull
 ```
 
-### 30. Bills no longer count as spending - code written, browser test still to do
+### 30. Bills no longer count as spending - done
 
 My group did not answer, so I chose option A: bills are tracked on their own and never count against the budget or the win streak.
 
@@ -826,6 +826,8 @@ Result:
 - opencode (SubQ Savant 1.4 Free) updated the screens in under 2 minutes. It reported no typecheck or lint errors and 169 of 169 tests passed.
 - Problem: opencode first used a paid model (GPT-6.3 Astra) with no credits. Fix: typed `/models` and picked SubQ Savant 1.4 Free.
 - Claude reviewed the code and found nothing to fix.
+- Problem: `npm run test:mysql` said "Missing script". Cause: I was in the main folder. Fix: `cd` into the `backend` folder first.
+- `npm run db:setup` added the new table, and all 8 backend tests pass on MySQL.
 
 ```powershell
 cd C:\Users\rmoor\Budget-Spending-App
@@ -833,6 +835,75 @@ git add .
 git commit -m "Stop counting bills as spending and save payment history"
 git push -u origin bills-not-spending
 ```
+
+### 31. Over-budget warning and paid bills - done
+
+While testing, I wanted two changes:
+
+- A warning that pops up on Home as soon as I go over budget, not just the "Over budget" label.
+- No check mark on "Mark as paid" until a bill is paid. After paying, the bill should turn green.
+
+Claude changed the backend so each bill includes `lastPaidOn`, the date it was last marked as paid. All 8 backend tests pass on the quick test database.
+
+Prompt for opencode (written by Claude):
+
+```
+Add an over-budget warning on Home and a paid look for bills.
+Read backend/README.md, src/store/app-context.tsx, src/app/(app)/home.tsx,
+src/app/checkin.tsx, src/components/confirm-dialog.tsx, src/components/card.tsx,
+src/lib/bills.ts, src/lib/bills-api.ts and src/app/(app)/bills.tsx first.
+
+Part 1: over-budget warning
+1. When saveSpendingEntry leaves the current day or week over budget, add the
+   spent, budget and over-by amounts to the notice. Do this for real and
+   demo accounts.
+2. On Home, show a ConfirmDialog over the page, with the destructive style:
+   - Title: "You're over budget"
+   - Message: "You've spent $57.00 of your $50.00 budget today, $7.00 over.
+     Today won't count as a win unless you lower it."
+     Use "this week" for weekly budgets.
+   - Buttons: "Got it" closes it. "Edit today's entry" opens /checkin.
+3. When the warning shows, do not show the cheerful "Logged!" banner.
+   If a spin was also earned, open the wheel after the warning is closed.
+
+Part 2: paid bills
+4. The backend now sends lastPaidOn (YYYY-MM-DD or null) with each bill.
+   Add it to the Bill type.
+5. Add isBillPaid(bill, today) to src/lib/bills.ts: true when lastPaidOn is
+   set and the next due date is still in the future. Add tests.
+6. Remove the check mark icon from the "Mark as paid" button.
+7. A paid bill's card uses the green success tone. Instead of the
+   "Mark as paid" button, show a green check mark and "Paid on Dec 12".
+   Keep its due line, so it still shows when the next one is due.
+8. After paying, show a green banner at the top of the Bills page:
+   "Netflix marked as paid. Next due Jan 13, 2027." with a close button.
+   It hides by itself after 5 seconds.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built both in about 4 minutes. It reported no typecheck or lint errors and 173 of 173 tests passed.
+- Browser test: paid bills turn green with "Paid on Dec 12", and the green message shows after paying.
+- Problem: the over-budget warning darkened the whole screen.
+- Fix: Claude made `src/components/over-budget-alert.tsx`, a softer amber pop-up near the top with no dark background. Tapping outside it closes it. Typecheck passes.
+- Browser test: going over showed the amber pop-up with Home still visible. Going back under $50 showed no pop-up. Lint is clean and all 173 tests pass.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add over-budget warning and show paid bills in green"
+git push
+```
+
+Then on GitHub: opened a pull request for `bills-not-spending`, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
 
 ## Ideas for later
 

@@ -88,6 +88,7 @@ export function runSuite(openDatabase) {
       title: 'Car insurance', category: 'transportation', amountCents: 60000, frequency: 'yearly', nextDue: '2027-03-01',
     });
     assert.equal(bill.daysUntilDue, 2);
+    assert.equal(bill.lastPaidOn, null);
     const list = (await call('GET', '/bills')).data;
     assert.equal(list.monthlyTotalCents, 6200);
     assert.equal(list.bills[0].title, 'Music');
@@ -103,6 +104,8 @@ export function runSuite(openDatabase) {
 
     const next = await call('POST', `/bills/${bill.id}/pay`, { dueDate: '2027-01-11' });
     assert.equal(next.data.nextDue, '2027-02-11');
+    assert.equal(next.data.lastPaidOn, '2026-12-09');
+    assert.equal((await call('GET', '/bills')).data.bills.find((b) => b.id === bill.id).lastPaidOn, '2026-12-09');
     const payments = (await call('GET', '/bills/payments')).data;
     assert.equal(payments.length, 2);
     assert.deepEqual(payments.map((p) => p.dueDate).sort(), ['2026-12-11', '2027-01-11']);

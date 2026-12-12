@@ -16,6 +16,8 @@ export interface Bill {
   nextDue: string;
   /** Negative when the bill is overdue. */
   daysUntilDue: number;
+  /** YYYY-MM-DD of the last payment, or null when it was never paid. */
+  lastPaidOn: string | null;
 }
 
 export interface BillsResponse {

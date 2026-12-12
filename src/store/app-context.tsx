@@ -74,16 +74,25 @@ interface SettingsPatch {
   currency?: string;
 }
 
+export interface OverBudgetNotice {
+  periodType: PeriodType;
+  spentCents: number;
+  budgetCents: number;
+  overByCents: number;
+}
+
 export interface AppNotice {
   id: number;
   message: string;
   wheel: boolean;
+  overBudget: OverBudgetNotice | null;
 }
 
 export interface SaveSpendingResult {
   entry: SpendingEntry;
   message: string;
   earnedSpin: boolean;
+  overBudget: OverBudgetNotice | null;
 }
 
 interface AppContextValue {
@@ -327,6 +336,23 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
         setSpendingEntries(entries);
       }
 
+      // Warn when this save leaves the current day or week over budget.
+      const period = settings
+        ? getPeriodForDate(new Date(), settings.periodType, settings.weekStartDay)
+        : null;
+      const periodSpentCents = period
+        ? sumEntries(entriesInPeriod(entries, period.startKey, period.endKey))
+        : 0;
+      const overBudget =
+        settings && periodSpentCents > settings.budgetCents
+          ? {
+              periodType: settings.periodType,
+              spentCents: periodSpentCents,
+              budgetCents: settings.budgetCents,
+              overByCents: periodSpentCents - settings.budgetCents,
+            }
+          : null;
+
       // Streaks and spins are local, but they follow the saved spending.
       const streak = computeLoggingStreak(entries, new Date());
       const questNow = loadQuestProgress(userId);
@@ -346,11 +372,12 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
         id: Date.now(),
         message,
         wheel: dueAwards.length > 0,
+        overBudget,
       });
 
-      return { entry, message, earnedSpin: dueAwards.length > 0 };
+      return { entry, message, earnedSpin: dueAwards.length > 0, overBudget };
     },
-    [userId, isBackendAccount, spendingEntries, messageIndex],
+    [userId, isBackendAccount, spendingEntries, messageIndex, settings],
   );
 
   const spinWheel = useCallback((): WheelPrize | null => {

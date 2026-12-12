@@ -42,6 +42,7 @@ Example: you click **Check** in "Can I afford this?"
 | Bills | `listBills` | Lists bills, soonest first, with the monthly total |
 | | `createBill`, `updateBill`, `deleteBill` | Adds, edits and removes a bill |
 | | `payBill` | Moves the due date and saves the payment to the history |
+| | `BILL_COLUMNS` | Adds `lastPaidOn` to each bill, so the app can show it as paid |
 | | `listPayments` | Lists every bill marked as paid, newest first |
 | Savings | `listGoals`, `createGoal`, `deleteGoal` | Lists, adds and removes goals |
 | | `addToGoal` | Adds or takes out money, never below $0 |

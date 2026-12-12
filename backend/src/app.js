@@ -284,6 +284,10 @@ async function deleteGoal({ db, user, params }) {
 
 // ---------- Subscriptions and bills ----------
 
+// Every bill column, plus the date it was last marked as paid
+const BILL_COLUMNS = `bills.*, (SELECT MAX(paid_on) FROM bill_payments
+  WHERE bill_payments.bill_id = bills.id AND bill_payments.user_id = bills.user_id) AS last_paid_on`;
+
 function showBill(row, today) {
   return {
     id: row.id,
@@ -293,6 +297,7 @@ function showBill(row, today) {
     frequency: row.frequency,
     nextDue: row.next_due,
     daysUntilDue: daysBetween(today, row.next_due), // negative = overdue
+    lastPaidOn: row.last_paid_on ?? null, // when it was last marked as paid, or null
   };
 }
 
@@ -309,13 +314,13 @@ function readBill(body) {
 }
 
 async function findBill(db, user, id) {
-  const [row] = await db.all('SELECT * FROM bills WHERE id = ? AND user_id = ?', [id, user.id]);
+  const [row] = await db.all(`SELECT ${BILL_COLUMNS} FROM bills WHERE id = ? AND user_id = ?`, [id, user.id]);
   if (!row) throw new ApiError(404, 'Bill not found.');
   return row;
 }
 
 async function listBills({ db, user, today }) {
-  const rows = await db.all('SELECT * FROM bills WHERE user_id = ? ORDER BY next_due, title', [user.id]);
+  const rows = await db.all(`SELECT ${BILL_COLUMNS} FROM bills WHERE user_id = ? ORDER BY next_due, title`, [user.id]);
   const perYear = { weekly: 52, monthly: 12, yearly: 1 };
   const yearly = rows.reduce((sum, row) => sum + row.amount_cents * perYear[row.frequency], 0);
   return { monthlyTotalCents: Math.round(yearly / 12), bills: rows.map((row) => showBill(row, today)) };
