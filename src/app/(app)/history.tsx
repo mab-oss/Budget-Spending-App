@@ -1,5 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Redirect, useRouter } from 'expo-router';
+import { format } from 'date-fns';
+import { Redirect, useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -12,8 +14,11 @@ import { ThemedText } from '@/components/themed-text';
 import { SPENDING_CATEGORIES } from '@/constants/categories';
 import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { fetchPayments, type BillPayment } from '@/lib/bills-api';
 import { formatMoney } from '@/lib/money';
 import { categoryTotalsLast30Days, formatDayLabel } from '@/lib/spending';
+import { monthlySummary } from '@/lib/summary';
+import { loadSessionToken } from '@/storage/session';
 import { useApp } from '@/store/app-context';
 import { useAuth } from '@/store/auth-context';
 
@@ -24,8 +29,46 @@ export default function HistoryScreen() {
   const theme = useTheme();
   const router = useRouter();
   const { ready: authReady, currentUser } = useAuth();
-  const { ready: appReady, settings, spendingEntries, loggingStreak, loadError, retryLoad } =
-    useApp();
+  const {
+    ready: appReady,
+    settings,
+    spendingEntries,
+    checkins,
+    loggingStreak,
+    loadError,
+    retryLoad,
+  } = useApp();
+  // Demo accounts have no backend token, so there are no bill payments to load.
+  const isBackendAccount = Boolean(loadSessionToken());
+  const [payments, setPayments] = useState<BillPayment[] | null>(() =>
+    isBackendAccount ? null : [],
+  );
+
+  // Reload payments every time History is focused so newly paid bills show up.
+  useFocusEffect(
+    useCallback(() => {
+      if (!isBackendAccount) {
+        setPayments([]);
+        return;
+      }
+      let cancelled = false;
+      void fetchPayments()
+        .then((next) => {
+          if (!cancelled) {
+            setPayments(next);
+          }
+        })
+        .catch(() => {
+          // A failed load shows a dash for bills paid; the rest of the card stays.
+          if (!cancelled) {
+            setPayments(null);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }, [isBackendAccount]),
+  );
 
   if (!authReady || !appReady) {
     return loadError ? (
@@ -44,9 +87,25 @@ export default function HistoryScreen() {
   }
 
   const currency = settings.currency;
-  const daysLogged = spendingEntries.length;
+  const today = new Date();
+  const summary = monthlySummary(spendingEntries, checkins, payments ?? [], today);
+  const winsLabel =
+    settings.periodType === 'weekly' ? 'Weeks under budget' : 'Days under budget';
+
+  let comparisonText = 'Same as last month';
+  let comparisonColor: string = theme.textSecondary;
+  if (summary.spentLastMonthCents === 0) {
+    comparisonText = 'First month tracked';
+  } else if (summary.spentDifferenceCents < 0) {
+    comparisonText = `${formatMoney(-summary.spentDifferenceCents, currency)} less than last month`;
+    comparisonColor = theme.success;
+  } else if (summary.spentDifferenceCents > 0) {
+    comparisonText = `${formatMoney(summary.spentDifferenceCents, currency)} more than last month`;
+    comparisonColor = theme.warning;
+  }
+
   const totalLogged = spendingEntries.reduce((sum, entry) => sum + entry.totalCents, 0);
-  const categoryTotals = categoryTotalsLast30Days(spendingEntries, new Date());
+  const categoryTotals = categoryTotalsLast30Days(spendingEntries, today);
   const last30DaysTotal = categoryTotals.reduce((sum, item) => sum + item.totalCents, 0);
 
   return (
@@ -61,26 +120,53 @@ export default function HistoryScreen() {
         </ThemedText>
       </View>
 
+      <Card style={styles.summaryCard}>
+        <ThemedText type="smallBold">{format(today, 'MMMM yyyy')}</ThemedText>
+        <View style={styles.summaryGrid}>
+          <View style={styles.summaryCell}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Spent
+            </ThemedText>
+            <ThemedText type="subtitle" style={{ color: theme.primary }}>
+              {formatMoney(summary.spentThisMonthCents, currency)}
+            </ThemedText>
+          </View>
+          <View style={styles.summaryCell}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Days logged
+            </ThemedText>
+            <ThemedText type="subtitle">{summary.daysLoggedThisMonth}</ThemedText>
+          </View>
+          <View style={styles.summaryCell}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {winsLabel}
+            </ThemedText>
+            <ThemedText type="subtitle" style={{ color: theme.success }}>
+              {summary.winsThisMonth}
+            </ThemedText>
+          </View>
+          <View style={styles.summaryCell}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Bills paid
+            </ThemedText>
+            <ThemedText type="subtitle">
+              {payments === null
+                ? '—'
+                : formatMoney(summary.billsPaidThisMonthCents, currency)}
+            </ThemedText>
+          </View>
+        </View>
+        <ThemedText type="caption" style={{ color: comparisonColor }}>
+          {comparisonText}
+        </ThemedText>
+      </Card>
+
       <View style={styles.statGrid}>
         <Card style={styles.statCard}>
           <ThemedText type="caption" themeColor="textSecondary">
-            Days logged
-          </ThemedText>
-          <ThemedText type="subtitle" style={{ color: theme.primary }}>
-            {daysLogged}
-          </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            entries saved
-          </ThemedText>
-        </Card>
-        <Card style={styles.statCard}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Total logged
+            Total logged, all time
           </ThemedText>
           <ThemedText type="subtitle">{formatMoney(totalLogged, currency)}</ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            across all days
-          </ThemedText>
         </Card>
         <Card style={styles.statCard}>
           <ThemedText type="caption" themeColor="textSecondary">
@@ -189,6 +275,10 @@ export default function HistoryScreen() {
 
 const styles = StyleSheet.create({
   header: { gap: 4 },
+  summaryCard: { gap: Spacing.three },
+  // Two by two; flexGrow keeps the cells even and lets long labels wrap.
+  summaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
+  summaryCell: { flexBasis: '40%', flexGrow: 1, minWidth: 0, gap: Spacing.one },
   // Three across on a computer, two and then one on a phone.
   statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   statCard: { flexGrow: 1, flexBasis: 130, gap: Spacing.one },
