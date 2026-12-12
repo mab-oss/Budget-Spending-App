@@ -7,6 +7,7 @@ import { AffordCard } from '@/components/afford-card';
 import { BillsDueCard } from '@/components/bills-due-card';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { GettingStartedCard } from '@/components/getting-started-card';
 import { LoadError } from '@/components/load-error';
 import { OverBudgetAlert } from '@/components/over-budget-alert';
 import { Loading } from '@/components/loading';
@@ -238,6 +239,8 @@ export default function HomeScreen() {
           onPress={() => router.push('/checkin')}
         />
       </Card>
+
+      <GettingStartedCard />
 
       <BillsDueCard />
 

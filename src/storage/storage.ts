@@ -65,4 +65,6 @@ export const keys = {
   rewards: (userId: string) => namespaced(userId, 'rewards'),
   spending: (userId: string) => namespaced(userId, 'spending'),
   quest: (userId: string) => namespaced(userId, 'quest'),
+  gettingStartedHidden: (userId: string) =>
+    namespaced(userId, 'gettingStartedHidden'),
 };
