@@ -18,8 +18,10 @@ export function UserChip({ user, onLogout }: { user: AppUser; onLogout: () => vo
         icon={user.avatarIcon}
       />
       <View style={styles.nameWrap}>
-        <ThemedText type="smallBold">{user.name}</ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary">
+        <ThemedText type="smallBold" numberOfLines={1}>
+          {user.name}
+        </ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
           {user.persona}
         </ThemedText>
       </View>
@@ -39,9 +41,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+    minWidth: 0,
   },
   nameWrap: {
     gap: 0,
+    minWidth: 0,
+    flexShrink: 1,
   },
   logout: {
     padding: Spacing.one,

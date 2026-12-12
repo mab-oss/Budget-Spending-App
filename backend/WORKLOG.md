@@ -1217,12 +1217,64 @@ git push -u origin settings-profile
 
 Then on GitHub: created the pull request, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
 
+### 36. Add a bottom menu for phones - code written, browser test still to do
+
+My plan, in order: bottom menu, rewards in MySQL, monthly summary, first-time tips, a polish pass for the look, then running the app on my phone.
+
+```powershell
+git switch -c bottom-menu
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Add a bottom menu bar for phone-size screens.
+Read src/app/(app)/_layout.tsx, src/components/user-chip.tsx,
+src/components/page.tsx and src/constants/theme.ts first.
+
+1. When the window is narrower than 900px, show the 6 menu items in a
+   bar fixed to the bottom of the screen instead of in the top bar.
+   Each item is its icon with a short label under it, centered, using
+   the same TabTrigger links as now. All 6 must fit at 320px wide with
+   no cut-off labels. Use font size 11 for the labels.
+2. The selected item uses the primary color for its icon and label, and
+   the filled version of its icon (for example "home" instead of
+   "home-outline"). The others use textSecondary.
+3. The bar uses backgroundElement with a top border, at least 56px tall,
+   with room for the phone's bottom safe area
+   (react-native-safe-area-context).
+4. On narrow screens the top bar keeps only the logo and the account chip,
+   in one row.
+5. At 900px and wider, keep the current top menu exactly as it is.
+6. Page content must never be hidden behind the bottom bar. Add bottom
+   padding the same height as the bar, on every page.
+7. Use the theme colors from useTheme so it works with every background
+   color theme.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 11 minutes. It reported no typecheck or lint errors and 190 of 190 tests passed.
+- Claude reviewed the code and found nothing to fix.
+
 ## Ideas for later
 
 My ideas, not started yet:
 
+- Rewards (points, spins, claims) in MySQL
+- Monthly summary
+- First-time tips for new accounts
+- Polish pass: animations, app icon and splash screen, friendly empty screens, bigger money numbers
+- Run the app on my phone
+- Category limits, for example $100 a week on restaurants
+- Payday countdown
+- Export spending as a spreadsheet
 - Scan bar codes
-- Better layout and look for the phone app
 
 Decided without the group (no reply after a week):
 
