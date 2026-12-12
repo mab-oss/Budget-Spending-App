@@ -7,7 +7,6 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BOTTOM_BAR_HEIGHT, isNarrowWidth } from '@/constants/layout';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -21,7 +20,6 @@ export function Page({
   contentContainerStyle?: StyleProp<ViewStyle>;
 }) {
   const theme = useTheme();
-  const insets = useSafeAreaInsets();
   const narrow = isNarrowWidth(useWindowDimensions().width);
 
   return (
@@ -30,7 +28,7 @@ export function Page({
       contentContainerStyle={[
         styles.content,
         // Keep the last content above the phone bottom menu.
-        narrow && { paddingBottom: BOTTOM_BAR_HEIGHT + insets.bottom },
+        narrow && { paddingBottom: BOTTOM_BAR_HEIGHT },
         contentContainerStyle,
       ]}
       showsVerticalScrollIndicator={false}

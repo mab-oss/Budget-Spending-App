@@ -19,6 +19,16 @@ Run commands in PowerShell on Windows.
 | See old opencode sessions | `/sessions` |
 | Close opencode | `/exit` |
 | Switch between Build and Plan | Shift + Tab (Build writes code, Plan answers questions) |
+| Pick a free model in opencode | `/models`, then SubQ Savant 1.4 Free |
+| Set up or update the MySQL tables | `npm run db:setup` in the `backend` folder |
+| Check the app's code types | `npm run typecheck` in the main folder |
+| Stop an old backend on port 3000 | `Stop-Process -Id (Get-NetTCPConnection -LocalPort 3000 -State Listen).OwningProcess` |
+| Check the backend is running | Open `http://localhost:3000/api/health` (on the phone: `http://192.168.1.160:3000/api/health` in Chrome) |
+| Add a phone package | `npx expo install <package-name>` |
+| Start a new feature | `git switch main`, `git pull`, then `git switch -c <branch-name>` |
+| Push a new branch | `git push -u origin <branch-name>` |
+| After merging on GitHub | `git switch main` then `git pull` |
+| Pass a past date to a page | Add `?date=2026-12-10` to the address, for example `/checkin?date=2026-12-10` |
 
 ## December 8, 2026
 
@@ -1501,7 +1511,7 @@ git push -u origin app-icon
 
 Merged `app-icon` with **Create a merge commit**, then ran `git switch main` and `git pull`.
 
-### 42. Run the app on my phone - in progress
+### 42. Ran the app on my phone - done
 
 Three things only worked in a browser. Claude fixed them:
 
@@ -1532,11 +1542,26 @@ Result:
 - It works on my phone: logged in as Revon Moore with my spending, bills, savings and streaks.
 - Problem: the top of the app was under the phone's clock, Wi-Fi and battery. Fix: Claude added `BelowStatusBar` in `src/app/_layout.tsx`, which pushes every screen below the status bar on phones. Typecheck and lint pass.
 
+Pushed `phone-support`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
+
+### 43. Keep screens above the phone's bottom buttons - in progress
+
+- Checked on my phone: the header now sits below the clock and battery on Home, Settings and Log spending.
+- Problem: on Log spending, the Save changes button was behind the phone's bottom buttons.
+- Fix: Claude made `BelowStatusBar` in `src/app/_layout.tsx` leave room at the bottom too, and removed the separate bottom spacing from the menu bar and `page.tsx` so it isn't counted twice. Typecheck and lint pass.
+- Notes: Claude added `backend/SUMMARY.md` (everything I did, start to now), more Quick commands at the top, and the phone files in `CODE-GUIDE.md`. The README section is up to date.
+
+```powershell
+git switch -c phone-bottom-edge
+git add .
+git commit -m "Keep screens above the phone's bottom buttons"
+git push -u origin phone-bottom-edge
+```
+
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Run the app on my phone (in progress, step 42)
 - Category limits, for example $100 a week on restaurants
 - Payday countdown
 - Export spending as a spreadsheet

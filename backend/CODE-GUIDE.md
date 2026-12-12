@@ -137,5 +137,16 @@ Every other table has a `user_id` that links back to `users`.
 | `src/lib/budget-api.ts` | Budget, spending and "Can I afford this?" requests |
 | `src/lib/bills-api.ts` | Bills requests |
 | `src/lib/savings-api.ts` | Savings requests |
+| `src/lib/profile-api.ts` | Avatar, personal info and password requests |
+| `src/lib/rewards-api.ts` | Points, spins, rewards and reward history requests |
+
+## Files that make the app work on a phone
+
+| File | What it does |
+|---|---|
+| `src/lib/api.ts` (`apiBaseUrl`) | On a phone, uses the laptop's Wi-Fi address (from Expo Go) instead of `localhost` |
+| `src/storage/native-local-storage.native.ts` | Adds browser-style storage on phones with `expo-sqlite` |
+| `src/app/_layout.tsx` (`BelowStatusBar`) | Keeps every screen below the clock and battery, and above the phone's bottom buttons |
+| `backend/.env` (`HOST=0.0.0.0`) | Lets the phone reach the backend over Wi-Fi |
 
 The win streak is worked out in the app (`src/lib/wins.ts`), not in the backend.

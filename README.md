@@ -59,7 +59,7 @@ Join our community of developers creating universal apps.
 
 A Node.js and MySQL backend for BudgetQuest, in the [`backend`](backend) folder.
 
-**Working and tested on MySQL (December 8, 2026):**
+**Working and tested on MySQL (December 8 to 12, 2026):**
 
 - Accounts: sign up, log in and log out (connected to the app's screens)
 - Daily or weekly budgets and spending (connected to the app's screens)
@@ -68,11 +68,18 @@ A Node.js and MySQL backend for BudgetQuest, in the [`backend`](backend) folder.
 - Savings goals (connected to the app's screens)
 - Win streak: each day or week you log spending and stay within budget counts as a win, and wins unlock badges
 - Extras: bills due soon on the Home page, a weekly savings helper, and a spending by category chart
+- Bills: paid bills turn green with the date paid, and a payment history; bills don't count as spending
+- Over-budget warning pop-up, savings reminder, "Almost there" badge card and a "Getting started" checklist
+- Settings: avatar, personal info, password change and background colors
+- Points, spins and rewards saved in MySQL
+- Monthly summary on the History page, a bottom menu for phones and an app icon
+- Runs on an Android phone with Expo Go
 
-**Not done yet:** points, spins and rewards still save in the browser.
+**Not done yet:** category limits, payday countdown, export to a spreadsheet and bar code scanning.
 
 **My work:** planned the backend features, set up the MySQL database, ran the backend and its tests, and fixed setup problems. The backend code was written with Claude (AI), and the app was connected to it with opencode (SubQ Savant 1.4 Free).
 
 - [Setup and API guide](backend/README.md)
 - [Code guide: what each part does](backend/CODE-GUIDE.md)
 - [Work log with every step](backend/WORKLOG.md)
+- [Summary of everything I did](backend/SUMMARY.md)
