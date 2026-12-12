@@ -1217,7 +1217,7 @@ git push -u origin settings-profile
 
 Then on GitHub: created the pull request, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
 
-### 36. Add a bottom menu for phones - code written, browser test still to do
+### 36. Added a bottom menu for phones - done
 
 My plan, in order: bottom menu, rewards in MySQL, monthly summary, first-time tips, a polish pass for the look, then running the app on my phone.
 
@@ -1262,11 +1262,75 @@ Result:
 - opencode (SubQ Savant 1.4 Free) built it in about 11 minutes. It reported no typecheck or lint errors and 190 of 190 tests passed.
 - Claude reviewed the code and found nothing to fix.
 
+Pushed `bottom-menu`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
+
+### 37. Save rewards in MySQL - code written, browser test still to do
+
+Claude changed the backend:
+
+- New tables: `reward_balances` (points and unused spins), `reward_spin_awards` (every spin earned) and `reward_history` (every spin and claimed reward).
+- `GET /api/rewards`, `POST /api/rewards/awards`, `POST /api/rewards/spin`, `POST /api/rewards/claim` and `DELETE /api/rewards`.
+- The server picks the spin prize and checks that every day of a streak was really logged, so nobody can cheat by editing the browser.
+- A double click can never use the same spin or the same points twice.
+- One new backend test, so there are now 11. They pass on the quick test database.
+
+```powershell
+git switch -c rewards-mysql
+cd C:\Users\rmoor\Budget-Spending-App\backend
+npm run db:setup
+npm run test:mysql
+npm start
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Save points, spins and claimed rewards in MySQL for real accounts.
+The backend is ready. Read backend/README.md, the rewards section of
+backend/src/app.js, src/storage/quest.ts, src/lib/spins.ts,
+src/store/app-context.tsx, src/components/prize-wheel.tsx,
+src/constants/wheel.ts and src/app/(app)/rewards.tsx first.
+
+1. Create src/lib/rewards-api.ts for GET /rewards, POST /rewards/awards,
+   POST /rewards/spin, POST /rewards/claim and DELETE /rewards, with
+   ?today=YYYY-MM-DD like the other API files. GET /rewards returns the
+   same shape as QuestProgress.
+2. In app-context.tsx, for real accounts only (token):
+   - Load the quest from GET /rewards together with settings and spending.
+     Keep ready false until all three load.
+   - In saveSpendingEntry, keep computing the due spin awards the same way,
+     then send them to POST /rewards/awards and use the quest it returns.
+     If that call fails, still keep the saved spending and the message.
+   - spinWheel calls POST /rewards/spin. The server picks the prize, so
+     find the WheelPrize with the same points and return it. Make
+     spinWheel async. The wheel must land on the prize the server picked.
+   - claimReward calls POST /rewards/claim and becomes async.
+   - resetProgress and resetAll also call DELETE /rewards.
+   Demo accounts keep working with localStorage exactly as now.
+3. Update prize-wheel.tsx and rewards.tsx for the async versions: block
+   double clicks while waiting and show the error message if it fails,
+   such as "You have no spins left." or "You do not have enough points yet."
+4. Add tests for finding the WheelPrize from the points.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) connected the app. It reported no typecheck or lint errors and 193 of 193 tests passed.
+- Claude reviewed the code and found nothing to fix.
+
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Rewards (points, spins, claims) in MySQL
+- Rewards (points, spins, claims) in MySQL (in progress, step 37)
 - Monthly summary
 - First-time tips for new accounts
 - Polish pass: animations, app icon and splash screen, friendly empty screens, bigger money numbers

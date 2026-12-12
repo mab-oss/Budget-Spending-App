@@ -10,7 +10,7 @@ import {
 
 import type { RewardDefinition } from '@/constants/rewards';
 import { findClaimableReward } from '@/constants/claim-rewards';
-import { pickRandomPrize, type WheelPrize } from '@/constants/wheel';
+import { findWheelPrize, pickRandomPrize, type WheelPrize } from '@/constants/wheel';
 import {
   deleteSettings as deleteSettingsApi,
   deleteSpending as deleteSpendingApi,
@@ -23,6 +23,13 @@ import { computeLoggingStreak, type LoggingStreakSummary } from '@/lib/daily-str
 import { nextMessageIndex, pickMessage } from '@/lib/messages';
 import { getPeriodForDate, toDateKey, type Period } from '@/lib/periods';
 import { getEligibleRewardIds, getNextReward } from '@/lib/rewards';
+import {
+  awardSpins as awardSpinsApi,
+  claimReward as claimRewardApi,
+  deleteRewards as deleteRewardsApi,
+  fetchRewards as fetchRewardsApi,
+  spinRewards as spinRewardsApi,
+} from '@/lib/rewards-api';
 import { computeDueSpinAwards } from '@/lib/spins';
 import { entriesInPeriod, sumAmounts, sumEntries } from '@/lib/spending';
 import { computeStreakSummary, type StreakSummary } from '@/lib/streak';
@@ -116,8 +123,8 @@ interface AppContextValue {
   updateSettings: (patch: SettingsPatch) => Promise<void>;
   logSpending: (amountCents: number) => Checkin;
   saveSpendingEntry: (dateKey: string, amounts: CategoryAmounts) => Promise<SaveSpendingResult>;
-  spinWheel: () => WheelPrize | null;
-  claimReward: (rewardId: string) => boolean;
+  spinWheel: () => Promise<WheelPrize | null>;
+  claimReward: (rewardId: string) => Promise<boolean>;
   clearNotice: () => void;
   resetProgress: () => Promise<void>;
   resetAll: () => Promise<void>;
@@ -162,7 +169,7 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
     userId && !isBackendAccount ? loadSpendingEntries(userId) : [],
   );
   const [quest, setQuest] = useState<QuestProgress>(() =>
-    userId ? loadQuestProgress(userId) : { ...EMPTY_QUEST },
+    userId && !isBackendAccount ? loadQuestProgress(userId) : { ...EMPTY_QUEST },
   );
   const [ready, setReady] = useState(!isBackendAccount);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -170,7 +177,7 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
   const [notice, setNotice] = useState<AppNotice | null>(null);
   const [messageIndex, setMessageIndex] = useState(0);
 
-  // Real accounts load their budget and spending from the backend.
+  // Real accounts load their budget, spending and rewards from the backend.
   useEffect(() => {
     if (!isBackendAccount) {
       return;
@@ -178,15 +185,17 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
     let cancelled = false;
     void (async () => {
       try {
-        const [nextSettings, nextSpending] = await Promise.all([
+        const [nextSettings, nextSpending, nextQuest] = await Promise.all([
           fetchSettingsApi(),
           fetchSpendingApi(),
+          fetchRewardsApi(),
         ]);
         if (cancelled) {
           return;
         }
         setSettings(nextSettings);
         setSpendingEntries(nextSpending);
+        setQuest(nextQuest);
         setReady(true);
       } catch (error) {
         if (!cancelled) {
@@ -353,17 +362,29 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
             }
           : null;
 
-      // Streaks and spins are local, but they follow the saved spending.
+      // Spins follow the saved spending. Demo accounts keep them on this device.
       const streak = computeLoggingStreak(entries, new Date());
-      const questNow = loadQuestProgress(userId);
+      const questNow = isBackendAccount ? quest : loadQuestProgress(userId);
       const dueAwards = computeDueSpinAwards(
         streak.current,
         streak.currentStartKey,
         questNow.spinAwards,
       );
+      let earnedSpin = false;
       if (dueAwards.length > 0) {
-        awardSpinMilestones(userId, dueAwards);
-        setQuest(loadQuestProgress(userId));
+        if (isBackendAccount) {
+          try {
+            const nextQuest = await awardSpinsApi(dueAwards);
+            setQuest(nextQuest);
+            earnedSpin = true;
+          } catch {
+            // Keep the saved spending and its message even if the award fails.
+          }
+        } else {
+          awardSpinMilestones(userId, dueAwards);
+          setQuest(loadQuestProgress(userId));
+          earnedSpin = true;
+        }
       }
 
       const message = pickMessage(messageIndex);
@@ -371,18 +392,23 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
       setNotice({
         id: Date.now(),
         message,
-        wheel: dueAwards.length > 0,
+        wheel: earnedSpin,
         overBudget,
       });
 
-      return { entry, message, earnedSpin: dueAwards.length > 0, overBudget };
+      return { entry, message, earnedSpin, overBudget };
     },
-    [userId, isBackendAccount, spendingEntries, messageIndex, settings],
+    [userId, isBackendAccount, spendingEntries, messageIndex, settings, quest],
   );
 
-  const spinWheel = useCallback((): WheelPrize | null => {
+  const spinWheel = useCallback(async (): Promise<WheelPrize | null> => {
     if (!userId) {
       return null;
+    }
+    if (isBackendAccount) {
+      const result = await spinRewardsApi();
+      setQuest(result.rewards);
+      return findWheelPrize(result.prizePoints);
     }
     const prize = pickRandomPrize();
     const next = recordSpin(userId, prize.points);
@@ -391,16 +417,21 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
     }
     setQuest(next);
     return prize;
-  }, [userId]);
+  }, [userId, isBackendAccount]);
 
   const claimReward = useCallback(
-    (rewardId: string): boolean => {
+    async (rewardId: string): Promise<boolean> => {
       if (!userId) {
         return false;
       }
       const reward = findClaimableReward(rewardId);
       if (!reward) {
         return false;
+      }
+      if (isBackendAccount) {
+        const next = await claimRewardApi(rewardId);
+        setQuest(next);
+        return true;
       }
       const next = recordClaim(userId, reward);
       if (!next) {
@@ -409,7 +440,7 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
       setQuest(next);
       return true;
     },
-    [userId],
+    [userId, isBackendAccount],
   );
 
   const clearNotice = useCallback(() => setNotice(null), []);
@@ -420,6 +451,7 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
     }
     if (isBackendAccount) {
       await deleteSpendingApi();
+      await deleteRewardsApi();
       clearCheckins(userId);
       clearUnlockedRewards(userId);
       clearQuestProgress(userId);
@@ -444,6 +476,7 @@ function UserAppProvider({ user, children }: { user: AppUser | null; children: R
     }
     if (isBackendAccount) {
       await deleteSpendingApi();
+      await deleteRewardsApi();
       await deleteSettingsApi();
       clearCheckins(userId);
       clearUnlockedRewards(userId);

@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 
 import { hashPassword, hashToken, newToken, passwordMatches } from './auth.js';
@@ -270,6 +270,138 @@ async function deleteSpending({ db, user }) {
   return { ok: true };
 }
 
+// ---------- Rewards: points, spins and claims ----------
+
+// Same as WHEEL_PRIZES and CLAIMABLE_REWARDS in the app's src/constants
+const WHEEL_POINTS = [15, 30, 50, 75, 100, 150];
+const CLAIMABLE = {
+  'coffee-perk': { title: 'Coffee shop perk', costPoints: 100 },
+  'fast-food-discount': { title: 'Fast-food discount', costPoints: 250 },
+  'retail-coupon': { title: 'Retail coupon', costPoints: 500 },
+};
+const SPIN_MILESTONE = 3; // a spin for every 3 days logged in a row
+
+async function ensureBalance(db, userId) {
+  try {
+    await db.run('INSERT INTO reward_balances (user_id, points, spins_available) VALUES (?, 0, 0)', [userId]);
+  } catch (error) {
+    if (!db.isDuplicate(error)) throw error;
+  }
+}
+
+/** Points, spins, earned spins, spin results and claims, in the app's QuestProgress shape. */
+async function getRewards({ db, user }) {
+  const [balance] = await db.all('SELECT * FROM reward_balances WHERE user_id = ?', [user.id]);
+  const awards = await db.all(
+    'SELECT * FROM reward_spin_awards WHERE user_id = ? ORDER BY awarded_at, epoch_start, streak_length',
+    [user.id],
+  );
+  const history = await db.all('SELECT * FROM reward_history WHERE user_id = ? ORDER BY created_at, id', [user.id]);
+  return {
+    points: balance?.points ?? 0,
+    spinsAvailable: balance?.spins_available ?? 0,
+    spinAwards: awards.map((row) => ({
+      epochStart: row.epoch_start,
+      streakLength: row.streak_length,
+      awardedAt: row.awarded_at,
+    })),
+    spinResults: history
+      .filter((row) => row.kind === 'spin')
+      .map((row) => ({ id: row.id, prizePoints: row.points, spunAt: row.created_at })),
+    claims: history
+      .filter((row) => row.kind === 'claim')
+      .map((row) => ({
+        id: row.id, rewardId: row.reward_id, title: row.title, costPoints: row.points, claimedAt: row.created_at,
+      })),
+  };
+}
+
+/**
+ * Gives the spins the app says are earned. Each one is checked: every day in
+ * that streak must really have spending logged. Spins already given are skipped.
+ */
+async function awardSpins(ctx) {
+  const { db, user, body, today } = ctx;
+  const awards = Array.isArray(body.awards) ? body.awards.slice(0, 20) : [];
+  await ensureBalance(db, user.id);
+  for (const award of awards) {
+    const start = dateKey(award?.epochStart, 'epochStart');
+    const length = award?.streakLength;
+    if (!Number.isInteger(length) || length < SPIN_MILESTONE || length % SPIN_MILESTONE !== 0 || length > 3650) {
+      throw new ApiError(400, 'streakLength must be a multiple of 3.');
+    }
+    const end = addDays(start, length - 1);
+    if (end > today) throw new ApiError(400, 'That streak has not happened yet.');
+    const [logged] = await db.all(
+      'SELECT COUNT(DISTINCT spent_on) AS days FROM spending WHERE user_id = ? AND spent_on >= ? AND spent_on <= ?',
+      [user.id, start, end],
+    );
+    if (Number(logged.days) !== length) throw new ApiError(400, 'Spending was not logged every day of that streak.');
+    try {
+      await db.transaction(async (tx) => {
+        await tx.run(
+          'INSERT INTO reward_spin_awards (user_id, epoch_start, streak_length, awarded_at) VALUES (?, ?, ?, ?)',
+          [user.id, start, length, new Date().toISOString()],
+        );
+        await tx.run('UPDATE reward_balances SET spins_available = spins_available + 1 WHERE user_id = ?', [user.id]);
+      });
+    } catch (error) {
+      if (!db.isDuplicate(error)) throw error; // already given
+    }
+  }
+  return getRewards(ctx);
+}
+
+/** Uses one spin. The server picks the prize, so it cannot be changed in the browser. */
+async function spin(ctx) {
+  const { db, user } = ctx;
+  await ensureBalance(db, user.id);
+  const prizePoints = WHEEL_POINTS[randomInt(WHEEL_POINTS.length)];
+  await db.transaction(async (tx) => {
+    const changed = await tx.run(
+      `UPDATE reward_balances SET spins_available = spins_available - 1, points = points + ?
+       WHERE user_id = ? AND spins_available > 0`,
+      [prizePoints, user.id],
+    );
+    if (changed === 0) throw new ApiError(409, 'You have no spins left.');
+    await tx.run(
+      'INSERT INTO reward_history (id, user_id, kind, reward_id, title, points, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [randomUUID(), user.id, 'spin', null, null, prizePoints, new Date().toISOString()],
+    );
+  });
+  return { prizePoints, rewards: await getRewards(ctx) };
+}
+
+/** Spends points on a reward. */
+async function claim(ctx) {
+  const { db, user, body } = ctx;
+  const rewardId = oneOf(body.rewardId, Object.keys(CLAIMABLE), 'rewardId');
+  const reward = CLAIMABLE[rewardId];
+  await ensureBalance(db, user.id);
+  await db.transaction(async (tx) => {
+    const changed = await tx.run(
+      'UPDATE reward_balances SET points = points - ? WHERE user_id = ? AND points >= ?',
+      [reward.costPoints, user.id, reward.costPoints],
+    );
+    if (changed === 0) throw new ApiError(409, 'You do not have enough points yet.');
+    await tx.run(
+      'INSERT INTO reward_history (id, user_id, kind, reward_id, title, points, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [randomUUID(), user.id, 'claim', rewardId, reward.title, reward.costPoints, new Date().toISOString()],
+    );
+  });
+  return getRewards(ctx);
+}
+
+/** Used by "Reset progress" and "Start over" in Settings. */
+async function deleteRewards({ db, user }) {
+  await db.transaction(async (tx) => {
+    await tx.run('DELETE FROM reward_history WHERE user_id = ?', [user.id]);
+    await tx.run('DELETE FROM reward_spin_awards WHERE user_id = ?', [user.id]);
+    await tx.run('DELETE FROM reward_balances WHERE user_id = ?', [user.id]);
+  });
+  return { ok: true };
+}
+
 // ---------- Check your budget before spending ----------
 
 /** Left to spend = budget - already spent this day or week. Bills are tracked separately. */
@@ -499,6 +631,11 @@ const PRIVATE_ROUTES = [
   ['GET', /^\/api\/spending$/, listSpending],
   ['DELETE', /^\/api\/spending$/, deleteSpending],
   ['PUT', /^\/api\/spending\/([\d-]+)$/, saveSpending],
+  ['GET', /^\/api\/rewards$/, getRewards],
+  ['POST', /^\/api\/rewards\/awards$/, awardSpins],
+  ['POST', /^\/api\/rewards\/spin$/, spin],
+  ['POST', /^\/api\/rewards\/claim$/, claim],
+  ['DELETE', /^\/api\/rewards$/, deleteRewards],
   ['GET', /^\/api\/budget$/, getBudget],
   ['POST', /^\/api\/budget\/check$/, checkBudget],
   ['GET', /^\/api\/savings$/, listGoals],

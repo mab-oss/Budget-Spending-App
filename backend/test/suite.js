@@ -156,6 +156,33 @@ export function runSuite(openDatabase) {
     assert.equal((await call('GET', '/settings')).data.budgetCents, 20000);
   });
 
+  test('rewards: spins and claims are checked on the server', async () => {
+    const empty = (await call('GET', '/rewards')).data;
+    assert.deepEqual([empty.points, empty.spinsAvailable], [0, 0]);
+    // Only 2 days logged so far, so a 3-day spin is refused
+    await call('PUT', '/spending/2026-12-07', { amounts: { other: 100 } });
+    const early = await call('POST', '/rewards/awards', { awards: [{ epochStart: '2026-12-07', streakLength: 3 }] });
+    assert.equal(early.status, 400);
+    await call('PUT', '/spending/2026-12-09', { amounts: { other: 100 } });
+    const award = { epochStart: '2026-12-07', streakLength: 3 };
+    const given = await call('POST', '/rewards/awards', { awards: [award, award] });
+    assert.equal(given.data.spinsAvailable, 1); // the same spin is only given once
+    assert.equal((await call('POST', '/rewards/awards', { awards: [award] })).data.spinsAvailable, 1);
+    assert.equal((await call('POST', '/rewards/awards', { awards: [{ epochStart: '2026-12-08', streakLength: 4 }] })).status, 400);
+
+    const spins = await Promise.all([call('POST', '/rewards/spin'), call('POST', '/rewards/spin')]);
+    assert.deepEqual(spins.map((r) => r.status).sort(), [200, 409]); // one spin, used once
+    const won = spins.find((r) => r.status === 200).data;
+    assert.ok([15, 30, 50, 75, 100, 150].includes(won.prizePoints));
+    assert.equal(won.rewards.points, won.prizePoints);
+    assert.equal(won.rewards.spinResults.length, 1);
+
+    assert.equal((await call('POST', '/rewards/claim', { rewardId: 'retail-coupon' })).status, 409);
+    assert.equal((await call('POST', '/rewards/claim', { rewardId: 'free-car' })).status, 400);
+    assert.equal((await call('DELETE', '/rewards')).status, 200);
+    assert.equal((await call('GET', '/rewards')).data.spinAwards.length, 0);
+  });
+
   test('profile: avatar and theme', async () => {
     const me = (await call('GET', '/me')).data;
     assert.equal(me.avatarIcon, null);

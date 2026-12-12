@@ -49,6 +49,10 @@ Example: you click **Check** in "Can I afford this?"
 | | `listPayments` | Lists every bill marked as paid, newest first |
 | Savings | `listGoals`, `createGoal`, `deleteGoal` | Lists, adds and removes goals |
 | | `addToGoal` | Adds or takes out money, never below $0 |
+| Rewards | `getRewards` | Points, spins and claims |
+| | `awardSpins` | Gives earned spins after checking every day was logged |
+| | `spin` | Uses a spin, and the server picks the prize |
+| | `claim` | Spends points on a reward, only if there are enough |
 | Reset | `deleteSpending`, `deleteSettings` | Used by the reset buttons on the Settings page |
 | Every request | `handle` | Checks the login token and runs the right function |
 
@@ -105,6 +109,9 @@ A bill due on the 31st goes to February 28, then back to March 31.
 | `spending` | Amount per user, day and category |
 | `bills` | Subscriptions and bills |
 | `bill_payments` | Every bill marked as paid |
+| `reward_balances` | Points and unused spins |
+| `reward_spin_awards` | Every spin earned |
+| `reward_history` | Every spin result and claimed reward |
 | `profiles` | Each user's avatar and color theme |
 | `savings_goals` | Savings goals |
 

@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
 import { format, parseISO } from 'date-fns';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -23,6 +24,31 @@ export default function RewardsScreen() {
   const { ready: authReady, currentUser } = useAuth();
   const { ready: appReady, quest, claimReward, loadError, retryLoad, settings, streak } =
     useApp();
+  const [claimingId, setClaimingId] = useState<string | null>(null);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const claimingRef = useRef(false);
+
+  const handleClaim = async (rewardId: string) => {
+    if (claimingRef.current) {
+      return;
+    }
+    claimingRef.current = true;
+    setClaimingId(rewardId);
+    setClaimError(null);
+    try {
+      const claimed = await claimReward(rewardId);
+      if (!claimed) {
+        setClaimError('You do not have enough points yet.');
+      }
+    } catch (error) {
+      setClaimError(
+        error instanceof Error && error.message ? error.message : 'Something went wrong.',
+      );
+    } finally {
+      claimingRef.current = false;
+      setClaimingId(null);
+    }
+  };
 
   if (!authReady || !appReady) {
     return loadError ? (
@@ -94,6 +120,19 @@ export default function RewardsScreen() {
 
       <ThemedText type="smallBold">Claim a reward</ThemedText>
 
+      {claimError ? (
+        <View
+          style={[
+            styles.errorBanner,
+            { backgroundColor: theme.dangerSoft, borderColor: theme.danger },
+          ]}>
+          <Ionicons name="alert-circle" size={16} color={theme.danger} />
+          <ThemedText type="small" style={[styles.grow, { color: theme.danger }]}>
+            {claimError}
+          </ThemedText>
+        </View>
+      ) : null}
+
       <View style={styles.list}>
         {CLAIMABLE_REWARDS.map((reward) => {
           const affordable = quest.points >= reward.costPoints;
@@ -150,8 +189,11 @@ export default function RewardsScreen() {
                 title={affordable ? 'Claim reward' : `Need ${away} more points`}
                 variant={affordable ? 'primary' : 'secondary'}
                 icon="gift-outline"
-                disabled={!affordable}
-                onPress={() => claimReward(reward.id)}
+                loading={claimingId === reward.id}
+                disabled={!affordable || claimingId !== null}
+                onPress={() => {
+                  void handleClaim(reward.id);
+                }}
               />
             </Card>
           );
@@ -231,6 +273,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    borderWidth: 1,
+    borderRadius: Radius.md,
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
   },
   center: { textAlign: 'center' },
 });

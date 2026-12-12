@@ -18,3 +18,8 @@ export function pickRandomPrize(): WheelPrize {
   const index = Math.floor(Math.random() * WHEEL_PRIZES.length);
   return WHEEL_PRIZES[index];
 }
+
+/** The prize the server picked, matched by its points. */
+export function findWheelPrize(points: number): WheelPrize | null {
+  return WHEEL_PRIZES.find((prize) => prize.points === points) ?? null;
+}
