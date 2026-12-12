@@ -1,7 +1,22 @@
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
+
 import { loadSessionToken } from '@/storage/session';
 
-/** Where the backend in the `backend` folder runs by default. */
-export const API_BASE_URL = 'http://localhost:3000/api';
+/**
+ * Where the backend runs. In the browser it is on this computer (localhost).
+ * On a phone, localhost would mean the phone itself, so it uses the laptop's
+ * Wi-Fi address, the same one Expo Go used to load the app (hostUri).
+ */
+export function apiBaseUrl(hostUri: string | null | undefined, os: string): string {
+  const laptop = hostUri?.split(':')[0];
+  if (os !== 'web' && laptop) {
+    return `http://${laptop}:3000/api`;
+  }
+  return 'http://localhost:3000/api';
+}
+
+export const API_BASE_URL = apiBaseUrl(Constants.expoConfig?.hostUri, Platform.OS);
 
 export class ApiError extends Error {
   status: number;
