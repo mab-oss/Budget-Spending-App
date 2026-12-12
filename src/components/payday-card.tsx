@@ -1,23 +1,17 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { formatDueDate } from '@/lib/bills';
 import { paydayHeadline, paydayProgress } from '@/lib/payday';
 import { fetchPayday, type Payday } from '@/lib/payday-api';
 import { loadSessionToken } from '@/storage/session';
 
-const webCursor =
-  Platform.OS === 'web' ? ({ cursor: 'pointer' } as unknown as object) : undefined;
-
 export function PaydayCard() {
-  const theme = useTheme();
-  const router = useRouter();
   // Demo accounts have no backend token, so there is no payday to load.
   const isBackendAccount = Boolean(loadSessionToken());
 
@@ -50,28 +44,9 @@ export function PaydayCard() {
     }, [isBackendAccount]),
   );
 
-  if (!isBackendAccount || payday === undefined) {
+  // Nothing to show while loading, after a failed load, or when none is saved.
+  if (!isBackendAccount || !payday) {
     return null;
-  }
-
-  if (payday === null) {
-    return (
-      <Card style={styles.card}>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Add your payday in Settings"
-          onPress={() => router.push('/settings')}
-          style={({ pressed }) => [webCursor, { opacity: pressed ? 0.7 : 1 }]}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Add your payday in{' '}
-            <ThemedText type="caption" style={{ color: theme.primary }}>
-              Settings
-            </ThemedText>{' '}
-            to see a countdown
-          </ThemedText>
-        </Pressable>
-      </Card>
-    );
   }
 
   const dayNumber = Math.min(

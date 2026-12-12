@@ -7,6 +7,7 @@ import { AffordCard } from '@/components/afford-card';
 import { BillsDueCard } from '@/components/bills-due-card';
 import { Button } from '@/components/button';
 import { Card, CardFadeProvider } from '@/components/card';
+import { CategoryIcon } from '@/components/category-icon';
 import { GettingStartedCard } from '@/components/getting-started-card';
 import { LimitsCard } from '@/components/limits-card';
 import { LoadError } from '@/components/load-error';
@@ -26,7 +27,6 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatMoney } from '@/lib/money';
 import { formatPeriodLabel } from '@/lib/periods';
 import { getAlmostThereReward } from '@/lib/rewards';
-import { formatDayLabel } from '@/lib/spending';
 import { nextSpinMilestone } from '@/lib/spins';
 import { useApp } from '@/store/app-context';
 
@@ -48,7 +48,6 @@ export default function HomeScreen() {
     loggingStreak,
     streak,
     quest,
-    spendingEntries,
     notice,
     clearNotice,
     spinWheel,
@@ -104,7 +103,6 @@ export default function HomeScreen() {
   const todayCategories = todayEntry
     ? SPENDING_CATEGORIES.filter((category) => (todayEntry.amounts[category.id] ?? 0) > 0)
     : [];
-  const recentEntries = spendingEntries.slice(0, 5);
   const daysToSpin = Math.max(
     0,
     nextSpinMilestone(loggingStreak.current) - loggingStreak.current,
@@ -226,7 +224,12 @@ export default function HomeScreen() {
                 <View
                   key={category.id}
                   style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
-                  <Ionicons name={category.icon} size={12} color={theme.primary} />
+                  <CategoryIcon
+                    icon={category.icon}
+                    color={category.color}
+                    size={18}
+                    iconSize={10}
+                  />
                   <ThemedText type="caption">{category.label}</ThemedText>
                   <ThemedText type="caption" themeColor="textSecondary">
                     {formatMoney(todayEntry?.amounts[category.id] ?? 0, currency)}
@@ -386,66 +389,6 @@ export default function HomeScreen() {
           />
         </Card>
 
-        <View style={styles.historySection}>
-          <View style={styles.rowBetween}>
-            <ThemedText type="smallBold">Recent spending</ThemedText>
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => router.push('/history')}
-              style={({ pressed }) => [webCursor, { opacity: pressed ? 0.7 : 1 }]}>
-              <ThemedText type="smallBold" style={{ color: theme.primary }}>
-                View all
-              </ThemedText>
-            </Pressable>
-          </View>
-
-          {recentEntries.length === 0 ? (
-            <Card style={styles.empty}>
-              <Ionicons name="receipt-outline" size={32} color={theme.textSecondary} />
-              <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
-                No spending logged yet. Your dated history will show up here.
-              </ThemedText>
-            </Card>
-          ) : (
-            <View style={styles.list}>
-              {recentEntries.map((entry) => (
-                <Card key={entry.id} style={styles.entryRow}>
-                  <View style={styles.grow}>
-                    <ThemedText type="smallBold">{formatDayLabel(entry.dateKey)}</ThemedText>
-                    <ThemedText type="caption" themeColor="textSecondary">
-                      {Object.values(entry.amounts).filter((value) => (value ?? 0) > 0).length}{' '}
-                      categor
-                      {Object.values(entry.amounts).filter((value) => (value ?? 0) > 0).length === 1
-                        ? 'y'
-                        : 'ies'}
-                    </ThemedText>
-                  </View>
-                  <ThemedText type="smallBold">
-                    {formatMoney(entry.totalCents, currency)}
-                  </ThemedText>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit entry for ${formatDayLabel(entry.dateKey)}`}
-                    onPress={() =>
-                      router.push({ pathname: '/checkin', params: { date: entry.dateKey } })
-                    }
-                    style={({ pressed }) => [
-                      styles.editButton,
-                      { borderColor: theme.border },
-                      webCursor,
-                      { opacity: pressed ? 0.7 : 1 },
-                    ]}>
-                    <Ionicons name="create-outline" size={14} color={theme.primary} />
-                    <ThemedText type="caption" style={{ color: theme.primary }}>
-                      Edit
-                    </ThemedText>
-                  </Pressable>
-                </Card>
-              ))}
-            </View>
-          )}
-        </View>
-
         <OverBudgetAlert
           visible={warningOpen}
           message={overBudgetMessage}
@@ -537,24 +480,4 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   center: { textAlign: 'center' },
-  historySection: { gap: Spacing.two },
-  list: { gap: Spacing.two },
-  entryRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  empty: {
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  editButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.one,
-    borderWidth: 1,
-    borderRadius: Radius.sm,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: 4,
-  },
 });

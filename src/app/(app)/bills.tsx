@@ -1,10 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { BillStatusPill } from '@/components/bill-status-pill';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { CategoryIcon } from '@/components/category-icon';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
@@ -326,7 +327,6 @@ function BillsManager() {
   }
 
   const bills = sortBillsByDue(data.bills);
-  const nextBill = bills[0] ?? null;
   const sortedPayments = payments
     ? [...payments].sort((a, b) => b.paidOn.localeCompare(a.paidOn))
     : [];
@@ -341,8 +341,7 @@ function BillsManager() {
         </ThemedText>
         <ThemedText type="heading">Bills</ThemedText>
         <ThemedText themeColor="textSecondary">
-          Subscriptions and bills, soonest first. Nothing here sends real money. Bills are
-          tracked separately from your spending budget.
+          Subscriptions and bills, soonest first. Tracked separately from your budget.
         </ThemedText>
       </View>
 
@@ -378,27 +377,6 @@ function BillsManager() {
               across all bills
             </ThemedText>
           </View>
-        </View>
-
-        <View style={[styles.divider, { backgroundColor: theme.border }]} />
-
-        <View style={styles.summaryRow}>
-          <View style={styles.grow}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Next bill due
-            </ThemedText>
-            {nextBill ? (
-              <>
-                <ThemedText type="smallBold">{nextBill.title}</ThemedText>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  {formatDueDate(nextBill.nextDue)} · {formatMoney(nextBill.amountCents, currency)}
-                </ThemedText>
-              </>
-            ) : (
-              <ThemedText type="smallBold">No bills yet</ThemedText>
-            )}
-          </View>
-          {nextBill ? <BillStatusPill days={daysUntilDue(nextBill.nextDue)} /> : null}
         </View>
       </Card>
 
@@ -498,7 +476,10 @@ function BillsManager() {
             <ThemedText type="label" themeColor="textSecondary">
               Category
             </ThemedText>
-            <View style={styles.chipWrap}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chipRow}>
               {SPENDING_CATEGORIES.map((item) => {
                 const active = item.id === category;
                 return (
@@ -517,11 +498,7 @@ function BillsManager() {
                       },
                       webCursor,
                     ]}>
-                    <Ionicons
-                      name={item.icon}
-                      size={12}
-                      color={active ? theme.primary : theme.textSecondary}
-                    />
+                    <CategoryIcon icon={item.icon} color={item.color} size={20} iconSize={11} />
                     <ThemedText
                       type="caption"
                       themeColor={active ? 'text' : 'textSecondary'}>
@@ -530,7 +507,7 @@ function BillsManager() {
                   </Pressable>
                 );
               })}
-            </View>
+            </ScrollView>
           </View>
 
           <View style={styles.field}>
@@ -612,14 +589,12 @@ function BillsManager() {
                 tone={paid ? 'success' : 'default'}
                 style={styles.billCard}>
                 <View style={styles.billHeader}>
-                  <View
-                    style={[styles.billIcon, { backgroundColor: theme.backgroundSelected }]}>
-                    <Ionicons
-                      name={categoryInfo?.icon ?? 'receipt-outline'}
-                      size={18}
-                      color={theme.primary}
-                    />
-                  </View>
+                  <CategoryIcon
+                    icon={categoryInfo?.icon ?? 'receipt-outline'}
+                    color={categoryInfo?.color}
+                    size={34}
+                    iconSize={18}
+                  />
                   <View style={styles.grow}>
                     <ThemedText type="smallBold">{bill.title}</ThemedText>
                     <ThemedText type="caption" themeColor="textSecondary">
@@ -647,20 +622,20 @@ function BillsManager() {
                     onPress={() => setPayTarget(bill)}
                   />
                 )}
-                <View style={styles.rowGap}>
+                <View style={styles.billActions}>
                   <Button
                     title="Edit"
                     variant="ghost"
                     icon="create-outline"
                     onPress={() => openEdit(bill)}
-                    style={styles.flex}
+                    style={styles.smallButton}
                   />
                   <Button
                     title="Delete"
                     variant="danger"
                     icon="trash-outline"
                     onPress={() => setDeleteTarget(bill)}
-                    style={styles.flex}
+                    style={styles.smallButton}
                   />
                 </View>
               </Card>
@@ -702,35 +677,40 @@ function BillsManager() {
         ) : null}
 
         {shownPayments.length > 0 ? (
-          <View style={styles.list}>
-            {shownPayments.map((payment) => {
+          <Card>
+            {shownPayments.map((payment, index) => {
               const categoryInfo = SPENDING_CATEGORIES.find(
                 (item) => item.id === payment.category,
               );
               return (
-                <Card key={payment.id} style={styles.paymentRow}>
-                  <View
-                    style={[styles.billIcon, { backgroundColor: theme.backgroundSelected }]}>
-                    <Ionicons
-                      name={categoryInfo?.icon ?? 'receipt-outline'}
-                      size={18}
-                      color={theme.primary}
+                <View key={payment.id}>
+                  {index > 0 ? (
+                    <View
+                      style={[styles.rowDivider, { backgroundColor: theme.border }]}
                     />
-                  </View>
-                  <View style={styles.grow}>
-                    <ThemedText type="smallBold">{payment.title}</ThemedText>
-                    <ThemedText type="caption" themeColor="textSecondary">
-                      Paid {formatPaidDate(payment.paidOn)} · Due{' '}
-                      {formatPaidDate(payment.dueDate)}
+                  ) : null}
+                  <View style={styles.paymentRow}>
+                    <CategoryIcon
+                      icon={categoryInfo?.icon ?? 'receipt-outline'}
+                      color={categoryInfo?.color}
+                      size={34}
+                      iconSize={18}
+                    />
+                    <View style={styles.grow}>
+                      <ThemedText type="smallBold">{payment.title}</ThemedText>
+                      <ThemedText type="caption" themeColor="textSecondary">
+                        Paid {formatPaidDate(payment.paidOn)} · Due{' '}
+                        {formatPaidDate(payment.dueDate)}
+                      </ThemedText>
+                    </View>
+                    <ThemedText type="smallBold">
+                      {formatMoney(payment.amountCents, currency)}
                     </ThemedText>
                   </View>
-                  <ThemedText type="smallBold">
-                    {formatMoney(payment.amountCents, currency)}
-                  </ThemedText>
-                </Card>
+                </View>
               );
             })}
-          </View>
+          </Card>
         ) : null}
 
         {hasMorePayments ? (
@@ -831,9 +811,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  divider: {
-    height: 1,
-  },
   grow: {
     flex: 1,
   },
@@ -851,12 +828,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  billIcon: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
+  billActions: {
+    flexDirection: 'row',
+    gap: Spacing.two,
+  },
+  smallButton: {
+    minHeight: 0,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two,
   },
   paidRow: {
     flexDirection: 'row',
@@ -871,6 +850,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
+    paddingVertical: Spacing.two,
+  },
+  rowDivider: {
+    height: StyleSheet.hairlineWidth,
   },
   rowGap: {
     flexDirection: 'row',
@@ -913,9 +896,9 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
   },
-  chipWrap: {
+  chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: Spacing.one,
   },
   chip: {

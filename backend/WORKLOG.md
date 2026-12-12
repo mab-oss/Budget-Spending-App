@@ -1615,7 +1615,7 @@ git push -u origin payday-countdown
 
 Pushed `payday-countdown`, merged pull request #17, then ran `git switch main` and `git pull` (main is at 87c69b0).
 
-### 46. Category limits - in progress
+### 46. Category limits - done
 
 Set a weekly or monthly limit for a category, like $100 a week on restaurants. Home warns when you're close (80% or more) or over.
 
@@ -1647,6 +1647,8 @@ Result:
 
 - Typecheck and lint show no errors. 217 of 217 app tests pass (24 suites).
 - Mistake: I ran `npm run typecheck` and `npm run lint` in the `backend` folder, which said "Missing script". They only work in the main folder. `npm test` in `backend` runs the 13 backend tests on SQLite, and all passed.
+- On my phone: Groceries $25 a week showed a red bar, "$32.00 of $25.00" and "Over by $7.00" ($32 of groceries this week). Changing it to $40 replaced the limit: an amber bar, "$32.00 of $40.00" and "Almost at your limit: $8.00 left".
+- Remove payday works too: Home went back to "Add your payday in Settings to see a countdown".
 
 ```powershell
 git add .
@@ -1654,12 +1656,53 @@ git commit -m "Add category limits"
 git push -u origin category-limits
 ```
 
+`npm run test:mysql`: 13 of 13 pass on MySQL. Pushed `category-limits`, merged pull request #18, then ran `git switch main` and `git pull` (main is at e575975).
+
+### 47. Cleanup pass: less clutter, no repeats - done
+
+Checked every page on my phone. Nothing overlaps, but some information shows up more than once and some cards are bigger than they need to be.
+
+| Page | Change |
+|---|---|
+| Header | Remove "BudgetQuest member" under my name |
+| Home | Remove the "Recent spending" list (History has it). Hide the payday card when no payday is saved |
+| History | Remove "Best logging streak" (Home has it). Put the days in one "Recent days" card as rows |
+| Rewards | Remove "X more points to go" (the button already says it). Shorten the intro to one line |
+| Bills, Savings | Shorten the intro to one line |
+| Bills, Settings | Category buttons in one row that scrolls sideways |
+| Settings | Three headings: Account, Money, Look. Merge the profile card and Profile picture into one card, so the avatar shows once. Password fields hidden behind a Change password button. "Weeks start on" and currency move into the Budget card |
+
+```powershell
+git switch -c cleanup
+```
+
+Result of the first opencode pass: typecheck, lint and 217 of 217 tests pass. On my phone, everything in the table is done.
+
+Second pass, after looking at the phone again:
+
+- My idea: Budget, Payday and Category limits become tabs inside the Money section of Settings, so only one shows at a time.
+- My idea: each category gets its own color (like Rocket Money), so they're easy to tell apart.
+- History showed $365.49 three times (Spent, Total logged all time, Last 30 days), so the "Total logged, all time" card goes.
+- Bills: payment history becomes rows in one card, and the Edit and Delete buttons on each bill get smaller.
+
+Result of the second pass: typecheck, lint and 217 of 217 tests pass. On my phone, the category colors show on History, Bills and payment history. Payment history is one card of rows, and Edit and Delete are small.
+
+Third pass (small):
+
+- Savings: each goal has a full-width Delete goal button. Make it small like on Bills.
+- Bills: "Next bill due" at the top repeats the first bill in the list, so it goes. The monthly total stays.
+
+Result of the third pass: typecheck, lint and 217 of 217 tests pass. Checked on my phone: Settings Money tabs (Budget, Payday, Limits) each show one card, colored category icons show on Home, Log spending and Limits, Delete goal is small on Savings, and the Bills total card only shows the monthly total.
+
+```powershell
+git add .
+git commit -m "Clean up the app: no repeats, smaller cards, category colors, Money tabs"
+git push -u origin cleanup
+```
+
 ## Ideas for later
 
-My ideas, not started yet:
-
-- Export spending as a spreadsheet
-- Scan bar codes
+Decided to leave out (December 12): export to a spreadsheet and scanning bar codes. The app has what it needs.
 
 Decided without the group (no reply after a week):
 

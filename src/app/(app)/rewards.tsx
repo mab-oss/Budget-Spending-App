@@ -76,8 +76,7 @@ export default function RewardsScreen() {
         </ThemedText>
         <ThemedText type="heading">Rewards</ThemedText>
         <ThemedText themeColor="textSecondary">
-          Earn points by logging your spending, then claim demo perks. Spins are earned every 3
-          consecutive logging days.
+          Earn points by logging spending and claim demo perks.
         </ThemedText>
       </View>
 
@@ -174,16 +173,9 @@ export default function RewardsScreen() {
                 height={8}
               />
 
-              <View style={styles.rowBetween}>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  {quest.points} / {reward.costPoints} points
-                </ThemedText>
-                <ThemedText
-                  type="caption"
-                  style={{ color: affordable ? theme.success : theme.textSecondary }}>
-                  {affordable ? 'Ready to claim' : `${away} more points to go`}
-                </ThemedText>
-              </View>
+              <ThemedText type="caption" themeColor="textSecondary">
+                {quest.points} / {reward.costPoints} points
+              </ThemedText>
 
               <Button
                 title={affordable ? 'Claim reward' : `Need ${away} more points`}

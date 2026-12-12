@@ -21,9 +21,6 @@ export function UserChip({ user, onLogout }: { user: AppUser; onLogout: () => vo
         <ThemedText type="smallBold" numberOfLines={1}>
           {user.name}
         </ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary" numberOfLines={1}>
-          {user.persona}
-        </ThemedText>
       </View>
       <Pressable
         accessibilityRole="button"
