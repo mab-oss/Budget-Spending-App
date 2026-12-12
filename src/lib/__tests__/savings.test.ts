@@ -4,7 +4,9 @@ import {
   goalPercent,
   goalPlan,
   goalProgress,
+  goalsWithPlans,
   parseTargetDateInput,
+  planMessage,
   totalSavedCents,
 } from '../savings';
 
@@ -171,6 +173,77 @@ describe('goalPlan', () => {
       weeks: 3,
       amountCents: 334,
     });
+  });
+});
+
+describe('planMessage', () => {
+  it('describes a weekly plan', () => {
+    expect(
+      planMessage({ kind: 'weekly', weeks: 4, amountCents: 2000 }, '2027-01-05', 'USD'),
+    ).toBe('Save $20.00 a week to reach this by Jan 5, 2027.');
+  });
+
+  it('describes a by-date plan', () => {
+    expect(planMessage({ kind: 'by-date', amountCents: 7500 }, '2026-12-15', 'USD')).toBe(
+      'Save $75.00 by Dec 15, 2026 to reach this.',
+    );
+  });
+
+  it('describes a late plan', () => {
+    expect(planMessage({ kind: 'late', amountCents: 7500 }, '2026-12-01', 'USD')).toBe(
+      'Target date passed. $75.00 to go.',
+    );
+  });
+});
+
+describe('goalsWithPlans', () => {
+  const today = new Date(2026, 11, 12, 12);
+
+  function savingsGoal(
+    id: string,
+    targetDate: string | null,
+    savedCents = 0,
+  ): SavingsGoal {
+    return {
+      id,
+      title: id,
+      targetCents: 10000,
+      savedCents,
+      targetDate,
+      percent: 0,
+    };
+  }
+
+  it('keeps only goals with a plan', () => {
+    const result = goalsWithPlans(
+      [
+        savingsGoal('no-date', null),
+        savingsGoal('reached', '2026-12-20', 10000),
+        savingsGoal('planned', '2026-12-20'),
+      ],
+      today,
+    );
+    expect(result.map((item) => item.goal.id)).toEqual(['planned']);
+  });
+
+  it('puts late goals before future ones', () => {
+    const result = goalsWithPlans(
+      [savingsGoal('future', '2026-12-13'), savingsGoal('late', '2026-12-01')],
+      today,
+    );
+    expect(result.map((item) => item.goal.id)).toEqual(['late', 'future']);
+  });
+
+  it('sorts the rest by the nearest target date', () => {
+    const result = goalsWithPlans(
+      [
+        savingsGoal('later', '2027-02-01'),
+        savingsGoal('soon', '2026-12-20'),
+        savingsGoal('next', '2026-12-25'),
+      ],
+      today,
+    );
+    expect(result.map((item) => item.goal.id)).toEqual(['soon', 'next', 'later']);
   });
 });
 

@@ -20,8 +20,8 @@ import {
   goalPlan,
   goalProgress,
   parseTargetDateInput,
+  planMessage,
   totalSavedCents,
-  type GoalPlan,
 } from '@/lib/savings';
 import {
   addToSavingsGoal,
@@ -55,17 +55,6 @@ interface AmountForm {
 
 function messageFor(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'Something went wrong.';
-}
-
-function planMessage(plan: GoalPlan, targetDate: string, currency: string): string {
-  const amount = formatMoney(plan.amountCents, currency);
-  if (plan.kind === 'weekly') {
-    return `Save ${amount} a week to reach this by ${formatDueDate(targetDate)}.`;
-  }
-  if (plan.kind === 'by-date') {
-    return `Save ${amount} by ${formatDueDate(targetDate)} to reach this.`;
-  }
-  return `Target date passed. ${amount} to go.`;
 }
 
 export default function SavingsScreen() {

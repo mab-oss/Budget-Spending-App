@@ -13,6 +13,7 @@ import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
 import { PrizeWheel } from '@/components/prize-wheel';
 import { ProgressBar } from '@/components/progress-bar';
+import { SavingsReminderCard } from '@/components/savings-reminder-card';
 import { StatusBadge } from '@/components/status-badge';
 import { ThemedText } from '@/components/themed-text';
 import { CLAIMABLE_REWARDS } from '@/constants/claim-rewards';
@@ -241,6 +242,8 @@ export default function HomeScreen() {
       <BillsDueCard />
 
       <AffordCard />
+
+      <SavingsReminderCard />
 
       {quest.spinsAvailable > 0 ? (
         <Card tone="warning" style={styles.cardStack}>

@@ -1,4 +1,5 @@
-import { daysUntilDue, parseDueDateInput } from './bills';
+import { daysUntilDue, formatDueDate, parseDueDateInput } from './bills';
+import { formatMoney } from './money';
 import type { SavingsGoal } from './savings-api';
 
 /** Everything saved across all goals, in cents. */
@@ -61,6 +62,47 @@ export function goalPlan(
     return { kind: 'weekly', weeks, amountCents: Math.ceil(remainingCents / weeks) };
   }
   return { kind: 'by-date', amountCents: remainingCents };
+}
+
+/** The one-line plan shown on the Savings page and the Home reminder. */
+export function planMessage(plan: GoalPlan, targetDate: string, currency: string): string {
+  const amount = formatMoney(plan.amountCents, currency);
+  if (plan.kind === 'weekly') {
+    return `Save ${amount} a week to reach this by ${formatDueDate(targetDate)}.`;
+  }
+  if (plan.kind === 'by-date') {
+    return `Save ${amount} by ${formatDueDate(targetDate)} to reach this.`;
+  }
+  return `Target date passed. ${amount} to go.`;
+}
+
+export interface GoalWithPlan {
+  goal: SavingsGoal;
+  plan: GoalPlan;
+  /** Always set, because a goal only gets a plan when it has a target date. */
+  targetDate: string;
+}
+
+/** Goals that have a plan, most urgent first: late goals, then nearest date. */
+export function goalsWithPlans(
+  goals: SavingsGoal[],
+  today: Date = new Date(),
+): GoalWithPlan[] {
+  const items: GoalWithPlan[] = [];
+  for (const goal of goals) {
+    if (!goal.targetDate) {
+      continue;
+    }
+    const plan = goalPlan(goal.savedCents, goal.targetCents, goal.targetDate, today);
+    if (plan) {
+      items.push({ goal, plan, targetDate: goal.targetDate });
+    }
+  }
+  return items.sort((a, b) => {
+    const lateA = a.plan.kind === 'late' ? 0 : 1;
+    const lateB = b.plan.kind === 'late' ? 0 : 1;
+    return lateA - lateB || a.targetDate.localeCompare(b.targetDate);
+  });
 }
 
 export interface TargetDateResult {
