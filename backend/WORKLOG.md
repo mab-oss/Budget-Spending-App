@@ -1331,7 +1331,7 @@ Result:
 
 Pushed `rewards-mysql`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
 
-### 38. Add a monthly summary to History - code written, browser test still to do
+### 38. Added a monthly summary to History - done
 
 ```powershell
 git switch -c monthly-summary
@@ -1382,13 +1382,67 @@ Result:
 
 - opencode (SubQ Savant 1.4 Free) built it in about 3 minutes. It reported no typecheck or lint errors and 200 of 200 tests passed.
 - Claude reviewed the code. To avoid showing "Days logged" twice, Claude removed the all-time "Days logged" box from the top of History and renamed "Total logged" to "Total logged, all time". Typecheck passes.
+- Browser test: December showed $371.49 spent, 4 days logged, 3 days under budget (Dec 8 was over $100) and $400.00 in bills paid, with "First month tracked". The all-time total matched the chart.
+
+Pushed `monthly-summary`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
+
+### 39. Add a "Getting started" checklist to Home - code written, browser test still to do
+
+```powershell
+git switch -c getting-started
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Add a "Getting started" checklist card to Home for new users.
+Read src/store/app-context.tsx, src/components/bills-due-card.tsx,
+src/components/savings-reminder-card.tsx, src/lib/bills-api.ts,
+src/lib/savings-api.ts, src/storage/storage.ts and
+src/app/(app)/home.tsx first.
+
+1. Create src/lib/getting-started.ts with a pure function that takes
+   the counts below and returns the 4 steps in order, each with a label,
+   a page to open, and done true or false:
+   - "Log your first day of spending" -> /checkin, done when there is
+     at least 1 spending entry
+   - "Add a bill" -> /bills, done when there is at least 1 bill
+   - "Create a savings goal" -> /savings, done when there is at least 1 goal
+   - "Earn your first win" -> /checkin, done when the best win streak is 1+
+2. Create src/components/getting-started-card.tsx and put it on Home
+   right below the "Spent today" card. Load the bills and goals with
+   fetchBills and fetchSavings when Home comes into focus, like the
+   other cards. Use spendingEntries and streak from useApp.
+3. Title "Getting started", with "2 of 4 done" and a progress bar.
+   Each step is one row: a check circle (filled in the success color when
+   done, empty when not) and the label. Steps that are not done can be
+   tapped to open their page. Done steps are crossed out in textSecondary.
+4. Hide the whole card when all 4 are done. Add a small "Hide" link in the
+   top right. Remember it per user with the helpers in storage.ts, so it
+   stays hidden after a refresh.
+5. Demo accounts: do not show the card and make no API calls. While
+   loading or if loading fails, show nothing.
+6. Add tests for the function: nothing done, some done, all done.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 4 minutes. It reported no typecheck or lint errors and 203 of 203 tests passed.
+- Claude reviewed the code and found nothing to fix.
 
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Monthly summary (in progress, step 38)
-- First-time tips for new accounts
+- First-time tips for new accounts (in progress, step 39)
 - Polish pass: animations, app icon and splash screen, friendly empty screens, bigger money numbers
 - Run the app on my phone
 - Category limits, for example $100 a week on restaurants
