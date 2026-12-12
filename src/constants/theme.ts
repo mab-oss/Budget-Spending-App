@@ -41,6 +41,96 @@ export const Colors = {
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 
+/**
+ * Background color themes picked in Settings. Same names as THEMES in the
+ * backend. Each one only changes the background colors, so text and
+ * status colors keep the same contrast in every theme.
+ */
+export const THEME_NAMES = ['default', 'ocean', 'forest', 'sunset'] as const;
+export type ThemeName = (typeof THEME_NAMES)[number];
+
+export const THEME_LABELS: Record<ThemeName, string> = {
+  default: 'Midnight',
+  ocean: 'Ocean',
+  forest: 'Forest',
+  sunset: 'Sunset',
+};
+
+type BackgroundColors = Record<
+  'background' | 'backgroundElement' | 'backgroundSelected' | 'border' | 'track',
+  string
+>;
+
+export const BackgroundThemes: Record<
+  ThemeName,
+  { light: BackgroundColors; dark: BackgroundColors }
+> = {
+  default: {
+    light: {
+      background: Colors.light.background,
+      backgroundElement: Colors.light.backgroundElement,
+      backgroundSelected: Colors.light.backgroundSelected,
+      border: Colors.light.border,
+      track: Colors.light.track,
+    },
+    dark: {
+      background: Colors.dark.background,
+      backgroundElement: Colors.dark.backgroundElement,
+      backgroundSelected: Colors.dark.backgroundSelected,
+      border: Colors.dark.border,
+      track: Colors.dark.track,
+    },
+  },
+  ocean: {
+    light: {
+      background: '#EEF6FB',
+      backgroundElement: '#FFFFFF',
+      backgroundSelected: '#DCEEF9',
+      border: '#D3E4EF',
+      track: '#DCEEF9',
+    },
+    dark: {
+      background: '#07121C',
+      backgroundElement: '#0E1E2C',
+      backgroundSelected: '#15293B',
+      border: '#1C3346',
+      track: '#15293B',
+    },
+  },
+  forest: {
+    light: {
+      background: '#F0F7F2',
+      backgroundElement: '#FFFFFF',
+      backgroundSelected: '#DDF0E3',
+      border: '#D4E6DA',
+      track: '#DDF0E3',
+    },
+    dark: {
+      background: '#08130E',
+      backgroundElement: '#0F1F17',
+      backgroundSelected: '#162B20',
+      border: '#1D3528',
+      track: '#162B20',
+    },
+  },
+  sunset: {
+    light: {
+      background: '#FBF2F0',
+      backgroundElement: '#FFFFFF',
+      backgroundSelected: '#F8E1DC',
+      border: '#EEDAD5',
+      track: '#F8E1DC',
+    },
+    dark: {
+      background: '#170C10',
+      backgroundElement: '#24141A',
+      backgroundSelected: '#321B23',
+      border: '#3D232C',
+      track: '#321B23',
+    },
+  },
+};
+
 export const Fonts = Platform.select({
   ios: {
     sans: 'system-ui',

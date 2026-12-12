@@ -87,6 +87,8 @@ export interface AppUser {
   email: string;
   initials: string;
   color: string;
+  /** Ionicons name chosen in Settings, or null to show initials. */
+  avatarIcon: string | null;
   persona: string;
   periodType: PeriodType;
   budgetCents: number;

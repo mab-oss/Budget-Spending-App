@@ -1064,20 +1064,173 @@ git push -u origin savings-reminder
 
 Then on GitHub: created the pull request, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
 
+### 35. Settings: avatar, personal info and background colors - done
+
+All three go in Settings, on one branch, one opencode prompt at a time: avatar, then personal info, then background colors.
+
+Claude changed the backend:
+
+- New `profiles` table for each user's avatar and color theme.
+- `PUT /api/profile` saves them, and `GET /api/me`, login and sign-up now include them.
+- `PUT /api/account` changes the name and email.
+- `PUT /api/account/password` changes the password after checking the current one, and signs out other devices.
+- Two new backend tests, so there are now 10. They pass on the quick test database.
+
+```powershell
+git switch -c settings-profile
+cd C:\Users\rmoor\Budget-Spending-App\backend
+npm run db:setup
+npm run test:mysql
+npm start
+```
+
+Prompt 1 for opencode, the avatar (written by Claude):
+
+```
+Let users pick a profile avatar in Settings. The backend is ready.
+Read backend/README.md, AVATAR_ICONS, AVATAR_COLORS and saveProfile in
+backend/src/app.js, src/lib/api.ts, src/store/auth-context.tsx,
+src/types.ts, src/components/user-chip.tsx and src/app/(app)/settings.tsx first.
+
+1. Users from the backend (login, signup and GET /me) now include
+   avatarIcon and avatarColor (both can be null) and theme.
+   Add avatarIcon to AppUser. Use avatarColor for the color, or the
+   current colorFor(id) when it is null. Keep theme in auth-context too.
+2. Create src/constants/avatars.ts with the same 12 icons and 6 colors
+   as the backend, in the same order.
+3. Create src/components/avatar.tsx: a colored circle that shows the
+   icon, or the initials when avatarIcon is null. Use it in UserChip and
+   in the Settings account card instead of their own circles. Same sizes
+   as now.
+4. Create src/lib/profile-api.ts with saveProfile for PUT /profile.
+   Add updateProfile to auth-context. It saves, then updates currentUser.
+   Always send the current theme, unchanged.
+5. In Settings, below the account card, add a "Profile picture" card:
+   - A preview of the avatar
+   - A grid of the 12 icons plus an "Initials" choice
+   - A row of the 6 colors
+   - A "Save" button, blocked while saving, with "Saved." or the error
+   Show the current choice as selected.
+6. Demo accounts have no token: hide the card and make no API calls.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Prompt 1 result: opencode (SubQ Savant 1.4 Free) built the avatar picker in about 5 minutes. It reported no typecheck or lint errors and 189 of 189 tests passed. Claude reviewed the code and found nothing to fix. All 10 backend tests pass on MySQL.
+
+Prompt 2 for opencode, personal info (written by Claude):
+
+```
+Add personal info to Settings. The backend is ready.
+Read backend/README.md, updateAccount and changePassword in
+backend/src/app.js, src/lib/profile-api.ts, src/lib/signup.ts,
+src/store/auth-context.tsx and src/app/(app)/settings.tsx first.
+
+1. Add updateAccount (PUT /account with fullName and email) and
+   changePassword (PUT /account/password with currentPassword and
+   newPassword) to src/lib/profile-api.ts.
+2. Add updateAccount to auth-context. It saves, then updates currentUser
+   so the new name and initials show everywhere right away.
+3. In Settings, below the "Profile picture" card, add a "Personal info"
+   card with full name and email boxes, filled in with the current values,
+   and a "Save changes" button. Check them with the same rules as the
+   sign-up form. Show "Saved." or the backend's error, such as
+   "That email already has an account."
+4. Below that, add a "Change password" card with current password, new
+   password and confirm new password boxes, and a show/hide eye on each,
+   like the sign-up page. Show the same password rules list as sign-up.
+   On success, clear the boxes and show "Password changed. Other devices
+   were signed out." Show the backend's error if it fails.
+5. Block double clicks while saving. Never save or print any password.
+6. Demo accounts have no token: hide both cards and make no API calls.
+7. Reuse validateSignupForm's rules or the PASSWORD_RULES from signup.ts.
+   Do not copy them.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Prompt 2 result: opencode built personal info and change password in under 3 minutes. It reported no typecheck or lint errors and 189 of 189 tests passed. Claude reviewed the code and found nothing to fix.
+
+For the background colors, Claude designed 4 themes in `src/constants/theme.ts`: Midnight (the current colors), Ocean, Forest and Sunset. Each only changes the background colors, so text stays easy to read.
+
+Prompt 3 for opencode, background colors (written by Claude):
+
+```
+Let users pick a background color theme in Settings. The backend and
+the color palettes are ready.
+Read THEME_NAMES, THEME_LABELS and BackgroundThemes in
+src/constants/theme.ts, src/hooks/use-theme.ts, src/store/auth-context.tsx,
+src/lib/profile-api.ts and src/app/(app)/settings.tsx first.
+
+1. Expose theme from auth-context (the saved theme for real accounts,
+   "default" for demo accounts and when signed out). Change updateProfile
+   so it can also save the theme. It must keep sending the current avatar
+   values unchanged when only the theme changes.
+2. In use-theme.ts, take the light or dark colors as now, then replace
+   their background colors with BackgroundThemes[theme]. Every screen
+   that uses useTheme changes at once. Do not change any other color.
+3. In Settings, below the "Profile picture" card, add a "Background color"
+   card with the 4 themes from THEME_NAMES and THEME_LABELS. Each choice
+   shows a small preview: a square of its background with a smaller square
+   of its backgroundElement inside, and the label below. Show the current
+   theme as selected.
+4. Picking a theme saves it right away and changes the colors. Show the
+   error if saving fails and keep the old theme. Block double clicks.
+5. Demo accounts have no token: hide the card and make no API calls.
+6. Add a test that every name in THEME_NAMES has a light and a dark
+   palette in BackgroundThemes.
+
+Nothing may overlap or be cut off at 375px wide.
+
+Do not change the backend folder, README.md, src/constants/theme.ts or any
+other feature. Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Prompt 3 result: opencode built the background color picker in about 4 minutes. It reported no typecheck or lint errors and 190 of 190 tests passed. Claude reviewed the code and found nothing to fix.
+
+Browser test:
+
+- Avatar: picked an icon and pink, and it showed in the top bar and on Settings.
+- Change password: a wrong current password showed "Your current password is not correct."
+- Background color: Midnight, Ocean, Forest and Sunset all changed every page right away, and the text stayed easy to read.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add avatar, personal info and background colors to Settings"
+git push -u origin settings-profile
+```
+
+Then on GitHub: created the pull request, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
+
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Personal info for the account in Settings
 - Scan bar codes
-- Profile avatar icon
 - Better layout and look for the phone app
-- Color options for the background
 
-Waiting on the group:
+Decided without the group (no reply after a week):
 
-- Can pull request #2 be merged?
-- Should paying bills count against the budget and win streak?
+- Pull request #2 was merged (step 29).
+- Bills don't count against the budget or win streak (step 30).
+
+Still open:
+
 - Should each day keep the budget it had?
 
 Waiting on the instructor:

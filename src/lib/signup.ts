@@ -59,17 +59,37 @@ export function validateDateOfBirth(value: string, now: Date = new Date()): stri
   return null;
 }
 
+export function validateFullName(value: string): string | null {
+  const fullName = value.trim();
+  if (!fullName) {
+    return 'Enter your full name.';
+  }
+  if (fullName.length < 2) {
+    return 'Full name looks too short.';
+  }
+  return null;
+}
+
+export function validateEmail(value: string): string | null {
+  const email = value.trim();
+  if (!email) {
+    return 'Enter your email address.';
+  }
+  if (!EMAIL_PATTERN.test(email)) {
+    return 'Enter a valid email address.';
+  }
+  return null;
+}
+
 export function validateSignupForm(
   input: SignupInput,
   now: Date = new Date(),
 ): SignupFieldErrors {
   const errors: SignupFieldErrors = {};
 
-  const fullName = input.fullName.trim();
-  if (!fullName) {
-    errors.fullName = 'Enter your full name.';
-  } else if (fullName.length < 2) {
-    errors.fullName = 'Full name looks too short.';
+  const fullNameError = validateFullName(input.fullName);
+  if (fullNameError) {
+    errors.fullName = fullNameError;
   }
 
   const dobError = validateDateOfBirth(input.dateOfBirth, now);
@@ -77,11 +97,9 @@ export function validateSignupForm(
     errors.dateOfBirth = dobError;
   }
 
-  const email = input.email.trim();
-  if (!email) {
-    errors.email = 'Enter your email address.';
-  } else if (!EMAIL_PATTERN.test(email)) {
-    errors.email = 'Enter a valid email address.';
+  const emailError = validateEmail(input.email);
+  if (emailError) {
+    errors.email = emailError;
   }
 
   if (!input.password) {

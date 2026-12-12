@@ -22,8 +22,8 @@ Example: you click **Check** in "Can I afford this?"
 | `backend/src/auth.js` | Hashes passwords and makes login tokens |
 | `backend/src/dates.js` | Works out days, weeks and the next due date |
 | `backend/src/setup-db.js` | Creates the database and tables |
-| `backend/database/schema.sql` | The design of the 6 MySQL tables |
-| `backend/test/suite.js` | The 8 tests |
+| `backend/database/schema.sql` | The design of the MySQL tables |
+| `backend/test/suite.js` | The backend tests |
 | `backend/.env` | Your MySQL password and settings (never on GitHub) |
 
 ## Functions in `backend/src/app.js`
@@ -32,6 +32,9 @@ Example: you click **Check** in "Can I afford this?"
 |---|---|---|
 | Accounts | `signup` | Checks the form, hashes the password, saves the user |
 | | `login` | Compares the password with the saved hash |
+| | `updateAccount` | Changes the name and email |
+| | `changePassword` | Checks the current password, saves the new one, signs out other devices |
+| | `saveProfile` | Saves the avatar and color theme |
 | | `startSession` | Gives the user a token that lasts 30 days |
 | | `logout` | Deletes the session so the token stops working |
 | Budget | `getSettings`, `saveSettings` | Reads and saves the daily or weekly budget |
@@ -102,6 +105,7 @@ A bill due on the 31st goes to February 28, then back to March 31.
 | `spending` | Amount per user, day and category |
 | `bills` | Subscriptions and bills |
 | `bill_payments` | Every bill marked as paid |
+| `profiles` | Each user's avatar and color theme |
 | `savings_goals` | Savings goals |
 
 Every other table has a `user_id` that links back to `users`.
