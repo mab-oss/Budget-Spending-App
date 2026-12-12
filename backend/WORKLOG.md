@@ -1441,7 +1441,7 @@ Result:
 
 Pushed `getting-started`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
 
-### 40. Polish pass - code written, browser test still to do
+### 40. Polish pass - done
 
 Small touches only: one "Done" button on the prize wheel, progress bars that fill smoothly, cards that fade in on Home, buttons that shrink a little when pressed, and no animations for people who turn on reduced motion. Claude will make the app icon and splash screen separately.
 
@@ -1486,11 +1486,23 @@ Result:
 - opencode (SubQ Savant 1.4 Free) did the polish pass in about 7 minutes. It reported no typecheck or lint errors and 203 of 203 tests passed.
 - Claude reviewed the code and found nothing to fix.
 
+Pushed `polish`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
+
+### 41. App icon - in progress
+
+Claude designed a BudgetQuest icon (a white wallet with a gold coin on the app's blue) and drew every size with a Python script: the app icon, the browser tab icon, the Android icon layers, and the splash image for later. Claude also added the icon to `app.json`.
+
+```powershell
+git switch -c app-icon
+git add .
+git commit -m "Add BudgetQuest app icon"
+git push -u origin app-icon
+```
+
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Polish pass (in progress, step 40)
 - Run the app on my phone
 - Category limits, for example $100 a week on restaurants
 - Payday countdown
