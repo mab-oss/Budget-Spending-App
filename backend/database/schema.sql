@@ -126,3 +126,13 @@ CREATE TABLE IF NOT EXISTS paydays (
   pay_day INT NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+-- A spending limit for one category, per week or per month.
+CREATE TABLE IF NOT EXISTS category_limits (
+  user_id CHAR(36) NOT NULL,
+  category VARCHAR(20) NOT NULL,
+  limit_cents INT NOT NULL,
+  period VARCHAR(10) NOT NULL,
+  PRIMARY KEY (user_id, category),
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);

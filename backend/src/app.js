@@ -13,6 +13,8 @@ const MAX_BODY_BYTES = 100_000;
 const PERIOD_TYPES = ['daily', 'weekly'];
 const FREQUENCIES = ['weekly', 'monthly', 'yearly'];
 const PAY_FREQUENCIES = ['weekly', 'biweekly', 'monthly'];
+const LIMIT_PERIODS = ['weekly', 'monthly'];
+const CLOSE_PERCENT = 80; // a limit is "close" from 80% spent
 // Same list as SpendingCategory in the app's src/types.ts
 const CATEGORIES = [
   'rent', 'groceries', 'restaurants', 'transportation', 'utilities',
@@ -221,7 +223,9 @@ async function saveSettings(ctx) {
 
 async function deleteSettings({ db, user }) {
   await db.run('DELETE FROM settings WHERE user_id = ?', [user.id]);
-  await db.run('DELETE FROM paydays WHERE user_id = ?', [user.id]); // starting over clears payday too
+  // Starting over clears payday and category limits too
+  await db.run('DELETE FROM paydays WHERE user_id = ?', [user.id]);
+  await db.run('DELETE FROM category_limits WHERE user_id = ?', [user.id]);
   return { ok: true };
 }
 
@@ -266,6 +270,73 @@ async function savePayday(ctx) {
 
 async function deletePayday({ db, user }) {
   await db.run('DELETE FROM paydays WHERE user_id = ?', [user.id]);
+  return { ok: true };
+}
+
+// ---------- Category limits ----------
+
+/** The current week (using the budget's week start day) or calendar month. */
+function limitPeriod(today, period, weekStartDay) {
+  if (period === 'weekly') return getPeriod(today, 'weekly', weekStartDay);
+  const start = `${today.slice(0, 8)}01`;
+  const [year, month] = today.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return { start, end: `${today.slice(0, 8)}${String(lastDay).padStart(2, '0')}` };
+}
+
+/**
+ * Lists each limit with how much was spent in that category this week or month.
+ * status: 'ok', 'close' (80% or more) or 'over' (more than the limit).
+ */
+async function listLimits({ db, user, today }) {
+  const rows = await db.all('SELECT * FROM category_limits WHERE user_id = ? ORDER BY category', [user.id]);
+  const [settings] = await db.all('SELECT week_start_day FROM settings WHERE user_id = ?', [user.id]);
+  const weekStartDay = settings?.week_start_day ?? 0;
+  const limits = [];
+  for (const row of rows) {
+    const { start, end } = limitPeriod(today, row.period, weekStartDay);
+    const [sum] = await db.all(
+      `SELECT COALESCE(SUM(amount_cents), 0) AS spent FROM spending
+       WHERE user_id = ? AND category = ? AND spent_on BETWEEN ? AND ?`,
+      [user.id, row.category, start, end],
+    );
+    const spentCents = Number(sum.spent);
+    const percent = Math.round((spentCents * 100) / row.limit_cents);
+    let status = 'ok';
+    if (spentCents > row.limit_cents) status = 'over';
+    else if (percent >= CLOSE_PERCENT) status = 'close';
+    limits.push({
+      category: row.category,
+      period: row.period,
+      limitCents: row.limit_cents,
+      spentCents,
+      leftCents: row.limit_cents - spentCents, // negative = over the limit
+      percent,
+      status,
+      start,
+      end,
+    });
+  }
+  return limits;
+}
+
+async function saveLimit(ctx) {
+  const { db, user, body, params } = ctx;
+  const category = oneOf(params[0], CATEGORIES, 'Category');
+  const values = [cents(body.limitCents, 'Limit'), oneOf(body.period, LIMIT_PERIODS, 'period'), user.id, category];
+  const changed = await db.run(
+    'UPDATE category_limits SET limit_cents = ?, period = ? WHERE user_id = ? AND category = ?',
+    values,
+  );
+  if (!changed) {
+    await db.run('INSERT INTO category_limits (limit_cents, period, user_id, category) VALUES (?, ?, ?, ?)', values);
+  }
+  return (await listLimits(ctx)).find((limit) => limit.category === category);
+}
+
+async function deleteLimit({ db, user, params }) {
+  const category = oneOf(params[0], CATEGORIES, 'Category');
+  await db.run('DELETE FROM category_limits WHERE user_id = ? AND category = ?', [user.id, category]);
   return { ok: true };
 }
 
@@ -679,6 +750,9 @@ const PRIVATE_ROUTES = [
   ['GET', /^\/api\/payday$/, getPayday],
   ['PUT', /^\/api\/payday$/, savePayday],
   ['DELETE', /^\/api\/payday$/, deletePayday],
+  ['GET', /^\/api\/limits$/, listLimits],
+  ['PUT', /^\/api\/limits\/(\w+)$/, saveLimit],
+  ['DELETE', /^\/api\/limits\/(\w+)$/, deleteLimit],
   ['GET', /^\/api\/spending$/, listSpending],
   ['DELETE', /^\/api\/spending$/, deleteSpending],
   ['PUT', /^\/api\/spending\/([\d-]+)$/, saveSpending],

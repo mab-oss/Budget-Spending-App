@@ -1613,12 +1613,51 @@ git commit -m "Add payday countdown"
 git push -u origin payday-countdown
 ```
 
+Pushed `payday-countdown`, merged pull request #17, then ran `git switch main` and `git pull` (main is at 87c69b0).
+
+### 46. Category limits - in progress
+
+Set a weekly or monthly limit for a category, like $100 a week on restaurants. Home warns when you're close (80% or more) or over.
+
+Backend (Claude):
+
+- New MySQL table `category_limits` in `database/schema.sql`
+- `listLimits`, `saveLimit`, `deleteLimit` and `limitPeriod` in `src/app.js`, with routes `GET /api/limits`, and `PUT` and `DELETE /api/limits/CATEGORY`
+- Weeks use the budget's week start day. Months run from the 1st to the last day.
+- Start over (`DELETE /api/settings`) also removes the limits
+- New test: `category limits: weekly and monthly, close and over`. 13 of 13 backend tests pass on SQLite.
+
+```powershell
+git switch -c category-limits
+cd backend
+npm run db:setup
+npm run test:mysql
+```
+
+App screens (opencode, SubQ Savant 1.4 Free, Build mode, `/new`): new `src/lib/limits-api.ts`, `src/lib/limits.ts` (`limitMessage`) with tests, `src/components/limits-card.tsx` on Home after the payday card, and a Category limits card in Settings after the Payday card.
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npm run typecheck
+npm run lint
+npm test
+```
+
+Result:
+
+- Typecheck and lint show no errors. 217 of 217 app tests pass (24 suites).
+- Mistake: I ran `npm run typecheck` and `npm run lint` in the `backend` folder, which said "Missing script". They only work in the main folder. `npm test` in `backend` runs the 13 backend tests on SQLite, and all passed.
+
+```powershell
+git add .
+git commit -m "Add category limits"
+git push -u origin category-limits
+```
+
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Category limits, for example $100 a week on restaurants (step 46)
-- Payday countdown (next, step 45)
 - Export spending as a spreadsheet
 - Scan bar codes
 

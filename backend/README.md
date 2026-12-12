@@ -56,6 +56,9 @@ Add `?today=YYYY-MM-DD` to any request so "today" matches the user's device.
 | GET /api/payday | | Next payday, days left, last payday and days in the pay period (or `null`) |
 | PUT /api/payday | frequency, nextPayday | Saves when you get paid |
 | DELETE /api/payday | | Removes the payday |
+| GET /api/limits | | Each category limit with spent, left, percent and status (`ok`, `close` or `over`) for this week or month |
+| PUT /api/limits/CATEGORY | limitCents, period | Adds or changes a limit. `period` is weekly or monthly |
+| DELETE /api/limits/CATEGORY | | Removes a limit |
 
 Each bill also has `lastPaidOn`: the date it was last marked as paid, or `null`.
 

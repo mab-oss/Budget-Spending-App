@@ -55,7 +55,10 @@ Example: you click **Check** in "Can I afford this?"
 | | `claim` | Spends points on a reward, only if there are enough |
 | Payday | `getPayday` | Finds the next payday on or after today, the days left and the last payday |
 | | `savePayday`, `deletePayday` | Saves or removes when you get paid |
-| Reset | `deleteSpending`, `deleteSettings` | Used by the reset buttons on the Settings page. `deleteSettings` also removes the payday |
+| Category limits | `listLimits` | Adds up each category's spending this week or month and marks it `ok`, `close` (80% or more) or `over` |
+| | `limitPeriod` | Finds this week (using the budget's week start day) or this month |
+| | `saveLimit`, `deleteLimit` | Adds, changes or removes a limit |
+| Reset | `deleteSpending`, `deleteSettings` | Used by the reset buttons on the Settings page. `deleteSettings` also removes the payday and category limits |
 | Every request | `handle` | Checks the login token and runs the right function |
 
 ## Important code
@@ -118,6 +121,7 @@ Payday uses the same rule, and `previousDueDate` in `dates.js` goes backwards fo
 | `profiles` | Each user's avatar and color theme |
 | `savings_goals` | Savings goals |
 | `paydays` | When each user gets paid (next payday and how often) |
+| `category_limits` | A weekly or monthly limit for one spending category |
 
 Every other table has a `user_id` that links back to `users`.
 
@@ -143,6 +147,8 @@ Every other table has a `user_id` that links back to `users`.
 | `src/lib/savings-api.ts` | Savings requests |
 | `src/lib/profile-api.ts` | Avatar, personal info and password requests |
 | `src/lib/rewards-api.ts` | Points, spins, rewards and reward history requests |
+| `src/lib/payday-api.ts` | Payday requests |
+| `src/components/payday-card.tsx` | The payday countdown on Home |
 
 ## Files that make the app work on a phone
 

@@ -13,6 +13,7 @@ import { Page } from '@/components/page';
 import { SegmentedControl } from '@/components/segmented-control';
 import { ThemedText } from '@/components/themed-text';
 import { AVATAR_COLORS, AVATAR_ICONS } from '@/constants/avatars';
+import { SPENDING_CATEGORIES } from '@/constants/categories';
 import {
   BackgroundThemes,
   Radius,
@@ -24,7 +25,14 @@ import {
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDueDateInput, parseDueDateInput } from '@/lib/bills';
-import { centsToInput, parseMoneyToCents } from '@/lib/money';
+import {
+  deleteLimit,
+  fetchLimits,
+  saveLimit,
+  type CategoryLimit,
+  type LimitPeriod,
+} from '@/lib/limits-api';
+import { centsToInput, formatMoney, parseMoneyToCents } from '@/lib/money';
 import {
   deletePayday,
   fetchPayday,
@@ -42,7 +50,7 @@ import {
 import { loadSessionToken } from '@/storage/session';
 import { useApp } from '@/store/app-context';
 import { useAuth } from '@/store/auth-context';
-import type { AppUser, PeriodType, Settings } from '@/types';
+import type { AppUser, PeriodType, Settings, SpendingCategory } from '@/types';
 
 const PERIOD_OPTIONS: { label: string; value: PeriodType }[] = [
   { label: 'Daily', value: 'daily' },
@@ -52,6 +60,11 @@ const PERIOD_OPTIONS: { label: string; value: PeriodType }[] = [
 const PAYDAY_OPTIONS: { label: string; value: PaydayFrequency }[] = [
   { label: 'Weekly', value: 'weekly' },
   { label: 'Every 2 weeks', value: 'biweekly' },
+  { label: 'Monthly', value: 'monthly' },
+];
+
+const LIMIT_PERIOD_OPTIONS: { label: string; value: LimitPeriod }[] = [
+  { label: 'Weekly', value: 'weekly' },
   { label: 'Monthly', value: 'monthly' },
 ];
 
@@ -248,6 +261,8 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
       </Card>
 
       {isBackendAccount ? <PaydaySettingsCard /> : null}
+
+      {isBackendAccount ? <CategoryLimitsCard /> : null}
 
       <Card style={styles.cardStack}>
         <View style={styles.infoRow}>
@@ -449,6 +464,200 @@ function PaydaySettingsCard() {
           onPress={handleRemove}
           loading={removing}
         />
+      ) : null}
+    </Card>
+  );
+}
+
+function CategoryLimitsCard() {
+  const theme = useTheme();
+  const { settings } = useApp();
+  const currency = settings?.currency ?? 'USD';
+  const [limits, setLimits] = useState<CategoryLimit[]>([]);
+  const [category, setCategory] = useState<SpendingCategory>(SPENDING_CATEGORIES[0].id);
+  const [amount, setAmount] = useState('');
+  const [period, setPeriod] = useState<LimitPeriod>('monthly');
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState<SpendingCategory | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchLimits()
+      .then((next) => {
+        if (!cancelled) {
+          setLimits(next);
+        }
+      })
+      .catch((caught: unknown) => {
+        if (!cancelled) {
+          setError(messageFor(caught));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleSave = async () => {
+    if (saving) {
+      return;
+    }
+    const limitCents = parseMoneyToCents(amount);
+    if (!limitCents || limitCents <= 0) {
+      setError('Enter a limit greater than $0.');
+      return;
+    }
+    setError(null);
+    setSaving(true);
+    try {
+      const saved = await saveLimit(category, { limitCents, period });
+      setLimits((prev) =>
+        [...prev.filter((item) => item.category !== saved.category), saved].sort((a, b) =>
+          a.category.localeCompare(b.category),
+        ),
+      );
+    } catch (caught) {
+      setError(messageFor(caught));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRemove = async (target: SpendingCategory) => {
+    if (removing) {
+      return;
+    }
+    setError(null);
+    setRemoving(target);
+    try {
+      await deleteLimit(target);
+      setLimits((prev) => prev.filter((item) => item.category !== target));
+    } catch (caught) {
+      setError(messageFor(caught));
+    } finally {
+      setRemoving(null);
+    }
+  };
+
+  return (
+    <Card style={styles.cardStack}>
+      <ThemedText type="smallBold">Category limits</ThemedText>
+
+      <View style={styles.field}>
+        <ThemedText type="label" themeColor="textSecondary">
+          Category
+        </ThemedText>
+        <View style={styles.chipWrap}>
+          {SPENDING_CATEGORIES.map((item) => {
+            const active = item.id === category;
+            return (
+              <Pressable
+                key={item.id}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+                onPress={() => setCategory(item.id)}
+                style={[
+                  styles.chip,
+                  {
+                    backgroundColor: active
+                      ? theme.backgroundSelected
+                      : theme.backgroundElement,
+                    borderColor: active ? theme.primary : theme.border,
+                  },
+                  webCursor,
+                ]}>
+                <Ionicons
+                  name={item.icon}
+                  size={12}
+                  color={active ? theme.primary : theme.textSecondary}
+                />
+                <ThemedText type="caption" themeColor={active ? 'text' : 'textSecondary'}>
+                  {item.label}
+                </ThemedText>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      <View style={styles.field}>
+        <ThemedText type="label" themeColor="textSecondary">
+          Limit amount
+        </ThemedText>
+        <View
+          style={[
+            styles.inputRow,
+            { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+          ]}>
+          <ThemedText type="heading" themeColor="textSecondary">
+            $
+          </ThemedText>
+          <TextInput
+            value={amount}
+            onChangeText={setAmount}
+            inputMode="decimal"
+            placeholder="0.00"
+            placeholderTextColor={theme.textSecondary}
+            style={[styles.input, { color: theme.text }]}
+            onSubmitEditing={handleSave}
+            returnKeyType="done"
+            accessibilityLabel="Limit amount"
+          />
+        </View>
+      </View>
+
+      <View style={styles.field}>
+        <ThemedText type="label" themeColor="textSecondary">
+          How often
+        </ThemedText>
+        <SegmentedControl
+          options={LIMIT_PERIOD_OPTIONS}
+          value={period}
+          onChange={setPeriod}
+        />
+      </View>
+
+      {error ? (
+        <ThemedText type="small" style={{ color: theme.danger }}>
+          {error}
+        </ThemedText>
+      ) : null}
+
+      <Button title="Add limit" icon="add" onPress={handleSave} loading={saving} />
+
+      {limits.length > 0 ? (
+        <View style={styles.limitList}>
+          {limits.map((limit) => {
+            const definition = SPENDING_CATEGORIES.find(
+              (item) => item.id === limit.category,
+            );
+            const label = definition?.label ?? limit.category;
+            return (
+              <View key={limit.category} style={styles.limitRow}>
+                <Ionicons
+                  name={definition?.icon ?? 'ellipsis-horizontal'}
+                  size={16}
+                  color={theme.textSecondary}
+                />
+                <View style={styles.grow}>
+                  <ThemedText type="smallBold">{label}</ThemedText>
+                  <ThemedText type="caption" themeColor="textSecondary">
+                    {formatMoney(limit.limitCents, currency)} ·{' '}
+                    {limit.period === 'weekly' ? 'Weekly' : 'Monthly'}
+                  </ThemedText>
+                </View>
+                <Button
+                  title="Remove"
+                  variant="ghost"
+                  onPress={() => void handleRemove(limit.category)}
+                  loading={removing === limit.category}
+                  style={styles.removeButton}
+                />
+              </View>
+            );
+          })}
+        </View>
       ) : null}
     </Card>
   );
@@ -1057,6 +1266,34 @@ const styles = StyleSheet.create({
   },
   field: {
     gap: Spacing.one,
+  },
+  chipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.one,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.one,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.two,
+    paddingVertical: 4,
+  },
+  limitList: {
+    gap: Spacing.two,
+    paddingTop: Spacing.one,
+  },
+  limitRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  removeButton: {
+    minHeight: 0,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two,
   },
   inputRow: {
     flexDirection: 'row',
