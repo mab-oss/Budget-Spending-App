@@ -10,6 +10,12 @@ Node.js + MySQL. Send and receive JSON. Money is always in cents.
 4. `npm run test:mysql` tests everything on your MySQL server (uses a separate `budgetquest_test` database)
 5. `npm start`, then open http://localhost:3000/api/health
 
+### Use it from a phone
+
+1. In `.env`, change `HOST=127.0.0.1` to `HOST=0.0.0.0` and restart with `npm start`.
+2. If Windows asks about Node.js, allow it on **Private networks** only.
+3. Keep the phone on the same Wi-Fi as the laptop.
+
 `npm test` runs the same tests without MySQL (needs Node 22.13 or newer).
 
 ## Endpoints

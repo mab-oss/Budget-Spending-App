@@ -5,12 +5,23 @@ function namespaced(userId: string, name: string): string {
   return `${PREFIX}.${userId}.${name}.v${VERSION}`;
 }
 
-export function storageAvailable(): boolean {
+/**
+ * The browser's localStorage, or on a phone the copy that expo-sqlite adds
+ * (see native-local-storage.native.ts). null when neither is there.
+ */
+function store(): Storage | null {
   try {
-    return typeof window !== 'undefined' && !!window.localStorage;
+    if (typeof window !== 'undefined' && window.localStorage) {
+      return window.localStorage;
+    }
+    return (globalThis as { localStorage?: Storage }).localStorage ?? null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function storageAvailable(): boolean {
+  return store() !== null;
 }
 
 export function readJSON<T>(key: string, fallback: T): T {
@@ -18,7 +29,7 @@ export function readJSON<T>(key: string, fallback: T): T {
     return fallback;
   }
   try {
-    const raw = window.localStorage.getItem(key);
+    const raw = store()!.getItem(key);
     return raw === null ? fallback : (JSON.parse(raw) as T);
   } catch {
     return fallback;
@@ -30,7 +41,7 @@ export function writeJSON<T>(key: string, value: T): void {
     return;
   }
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    store()!.setItem(key, JSON.stringify(value));
   } catch {
     // Ignore quota or serialization errors in the demo app.
   }
@@ -41,7 +52,7 @@ export function removeKey(key: string): void {
     return;
   }
   try {
-    window.localStorage.removeItem(key);
+    store()!.removeItem(key);
   } catch {
     // Ignore storage errors in the demo app.
   }
@@ -52,7 +63,7 @@ export function hasKey(key: string): boolean {
     return false;
   }
   try {
-    return window.localStorage.getItem(key) !== null;
+    return store()!.getItem(key) !== null;
   } catch {
     return false;
   }

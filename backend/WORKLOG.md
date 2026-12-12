@@ -1488,7 +1488,7 @@ Result:
 
 Pushed `polish`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
 
-### 41. App icon - in progress
+### 41. App icon - done
 
 Claude designed a BudgetQuest icon (a white wallet with a gold coin on the app's blue) and drew every size with a Python script: the app icon, the browser tab icon, the Android icon layers, and the splash image for later. Claude also added the icon to `app.json`.
 
@@ -1499,11 +1499,44 @@ git commit -m "Add BudgetQuest app icon"
 git push -u origin app-icon
 ```
 
+Merged `app-icon` with **Create a merge commit**, then ran `git switch main` and `git pull`.
+
+### 42. Run the app on my phone - in progress
+
+Three things only worked in a browser. Claude fixed them:
+
+| Problem | Fix |
+|---|---|
+| The app looked for the backend at `localhost`, which on a phone means the phone itself | `src/lib/api.ts` uses the laptop's Wi-Fi address on a phone (the same one Expo Go uses), with 3 new tests |
+| Login and saved data used browser storage, which phones don't have | `expo-sqlite` adds the same kind of storage on phones (`src/storage/native-local-storage.native.ts`) |
+| The backend only accepted connections from the laptop | Set `HOST=0.0.0.0` in `backend/.env` |
+
+`app.json` now lists iOS and Android as well as web.
+
+```powershell
+git switch -c phone-support
+npx expo install expo-sqlite
+npm run typecheck
+npm run lint
+npm test
+```
+
+In `backend\.env`, change `HOST=127.0.0.1` to `HOST=0.0.0.0`, then restart the backend. On the phone: install Expo Go, join the same Wi-Fi, and scan the QR code from `npm start`.
+
+Result:
+
+- `npx expo install expo-sqlite` worked. Typecheck and lint show no errors, and 206 of 206 tests pass.
+- Problem: Expo Go said "Project is incompatible with this version of Expo Go". Fix: updated Expo Go from the Play Store.
+- Problem: the app said "Cannot reach the server". Cause: `HOST` in `backend\.env` was still `127.0.0.1`. Fix: Claude changed only that line to `HOST=0.0.0.0`, and I restarted the backend.
+- Check: `http://192.168.1.160:3000/api/health` in Chrome on my phone showed `{"ok":true,"database":"connected"}`. Samsung Internet switched the address to https on its own, so use Chrome with `http://` typed in.
+- It works on my phone: logged in as Revon Moore with my spending, bills, savings and streaks.
+- Problem: the top of the app was under the phone's clock, Wi-Fi and battery. Fix: Claude added `BelowStatusBar` in `src/app/_layout.tsx`, which pushes every screen below the status bar on phones. Typecheck and lint pass.
+
 ## Ideas for later
 
 My ideas, not started yet:
 
-- Run the app on my phone
+- Run the app on my phone (in progress, step 42)
 - Category limits, for example $100 a week on restaurants
 - Payday countdown
 - Export spending as a spreadsheet

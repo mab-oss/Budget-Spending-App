@@ -1,4 +1,4 @@
-import { ApiError, apiRequest } from '@/lib/api';
+import { ApiError, apiBaseUrl, apiRequest } from '@/lib/api';
 import { loadSessionToken } from '@/storage/session';
 
 jest.mock('@/storage/session', () => ({
@@ -67,5 +67,20 @@ describe('apiRequest', () => {
     await expect(apiRequest('/auth/login', { method: 'POST', body: {} })).rejects.toThrow(
       'Cannot reach the server.',
     );
+  });
+});
+
+describe('apiBaseUrl', () => {
+  it('uses localhost in the browser', () => {
+    expect(apiBaseUrl('192.168.1.160:8081', 'web')).toBe('http://localhost:3000/api');
+  });
+
+  it("uses the laptop's Wi-Fi address on a phone", () => {
+    expect(apiBaseUrl('192.168.1.160:8081', 'android')).toBe('http://192.168.1.160:3000/api');
+    expect(apiBaseUrl('192.168.1.160:8081', 'ios')).toBe('http://192.168.1.160:3000/api');
+  });
+
+  it('falls back to localhost when the address is unknown', () => {
+    expect(apiBaseUrl(undefined, 'ios')).toBe('http://localhost:3000/api');
   });
 });
