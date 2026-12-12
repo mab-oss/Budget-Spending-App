@@ -964,7 +964,7 @@ Then on GitHub: merged pull request #4, which also held the changes from #3, wit
 
 - Problem: `git pull` said "Already up to date" twice. Cause: the pull requests were created but not merged yet. Fix: clicked **Merge pull request** and **Confirm merge**, and checked for the purple **Merged** label before pulling.
 
-### 33. Add an "Almost there" card for badges - code written, browser test still to do
+### 33. Added an "Almost there" card for badges - done
 
 ```powershell
 git switch -c reward-reminder
@@ -1009,13 +1009,67 @@ Result:
 - opencode (SubQ Savant 1.4 Free) built it in about 4 minutes. It reported no typecheck or lint errors and 183 of 183 tests passed.
 - Claude reviewed the code and fixed the wording: "1 more winning day unlocks" but "2 more winning days unlock". Typecheck passes.
 
+Pushed `reward-reminder`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`. Lint shows no errors.
+
+### 34. Added a savings reminder to Home - done
+
+```powershell
+git switch -c savings-reminder
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Add a savings reminder card to Home.
+Read src/lib/savings.ts, src/lib/savings-api.ts, src/app/(app)/savings.tsx,
+src/components/bills-due-card.tsx and src/app/(app)/home.tsx first.
+
+1. Create src/components/savings-reminder-card.tsx. On Home, put it right
+   below the "Can I afford this?" card.
+2. Load the goals with fetchSavings each time Home comes into focus
+   (useFocusEffect), the same way bills-due-card.tsx loads bills.
+3. Use goalPlan from savings.ts. Only include goals that have a plan
+   (a target date and not reached yet). Show the goal that is most
+   urgent first: late goals, then the nearest target date. Show up to 2.
+4. Each line uses the same wording as the Savings page, with the goal name:
+   "Trip: Save $20.00 a week to reach this by Jan 5, 2027."
+   Late goals use the warning color. Move the message function out of
+   savings.tsx into savings.ts so both places share it. Do not copy it.
+5. Title "Savings reminder" with a "View savings" link to /savings.
+6. Show nothing if no goal has a plan, while first loading, if loading
+   fails, or for demo accounts. Demo accounts make no API calls.
+7. Add tests for the sorting and the shared message function.
+
+Use the existing components, colors and font sizes. Nothing may overlap or
+be cut off at 375px wide.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) built it in about 4 minutes. It reported no typecheck or lint errors and 189 of 189 tests passed.
+- Claude reviewed the code and found nothing to fix.
+- Browser test: Home showed the 60" Smart TV goal (due Dec 22) before Trip (due Jan 5), with the weekly amounts. The "Almost there" card also showed "2 more winning days unlock Hot Streak."
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+git add .
+git commit -m "Add savings reminder to Home"
+git push -u origin savings-reminder
+```
+
+Then on GitHub: created the pull request, merged it with **Create a merge commit**, and ran `git switch main` and `git pull`.
+
 ## Ideas for later
 
 My ideas, not started yet:
 
 - Personal info for the account in Settings
 - Scan bar codes
-- Savings reminder or notification
 - Profile avatar icon
 - Better layout and look for the phone app
 - Color options for the background
