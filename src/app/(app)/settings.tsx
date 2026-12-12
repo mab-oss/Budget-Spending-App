@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { CategoryIcon } from '@/components/category-icon';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
@@ -68,6 +69,14 @@ const LIMIT_PERIOD_OPTIONS: { label: string; value: LimitPeriod }[] = [
   { label: 'Monthly', value: 'monthly' },
 ];
 
+type MoneyTab = 'budget' | 'payday' | 'limits';
+
+const MONEY_TABS: { label: string; value: MoneyTab }[] = [
+  { label: 'Budget', value: 'budget' },
+  { label: 'Payday', value: 'payday' },
+  { label: 'Limits', value: 'limits' },
+];
+
 const webCursor =
   Platform.OS === 'web' ? ({ cursor: 'pointer' } as unknown as object) : undefined;
 
@@ -100,6 +109,7 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
 
   const [periodType, setPeriodType] = useState<PeriodType>(settings.periodType);
   const [budgetInput, setBudgetInput] = useState(centsToInput(settings.budgetCents));
+  const [moneyTab, setMoneyTab] = useState<MoneyTab>('budget');
   const [dialog, setDialog] = useState<DialogKind>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -173,111 +183,83 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
     <Page>
       <ThemedText type="heading">Settings</ThemedText>
 
-      <Card style={styles.cardStack}>
-        <View style={styles.accountRow}>
-          <Avatar
-            initials={user.initials}
-            color={user.color}
-            icon={user.avatarIcon}
-            size={44}
-            iconSize={22}
+      <SectionHeading label="Account" />
+      <ProfileCard user={user} onLogout={handleLogout} canEdit={isBackendAccount} />
+      {isBackendAccount ? <PersonalInfoCard key={`info-${user.id}`} user={user} /> : null}
+      {isBackendAccount ? <ChangePasswordCard key={`password-${user.id}`} /> : null}
+
+      <SectionHeading label="Money" />
+      {isBackendAccount ? (
+        <SegmentedControl options={MONEY_TABS} value={moneyTab} onChange={setMoneyTab} />
+      ) : null}
+      {!isBackendAccount || moneyTab === 'budget' ? (
+        <Card style={styles.cardStack}>
+          <ThemedText type="smallBold">Budget</ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            Change how often you check in and how much you can spend.
+          </ThemedText>
+          <SegmentedControl
+            options={PERIOD_OPTIONS}
+            value={periodType}
+            onChange={setPeriodType}
           />
-          <View style={styles.grow}>
-            <ThemedText type="smallBold">{user.name}</ThemedText>
-            <ThemedText type="caption" themeColor="textSecondary">
-              {user.email}
+          <View style={styles.field}>
+            <ThemedText type="label" themeColor="textSecondary">
+              {periodType === 'daily' ? 'Daily' : 'Weekly'} budget
             </ThemedText>
+            <View
+              style={[
+                styles.inputRow,
+                { backgroundColor: theme.backgroundElement, borderColor: theme.border },
+              ]}>
+              <ThemedText type="heading" themeColor="textSecondary">
+                $
+              </ThemedText>
+              <TextInput
+                value={budgetInput}
+                onChangeText={setBudgetInput}
+                inputMode="decimal"
+                placeholder="0.00"
+                placeholderTextColor={theme.textSecondary}
+                style={[styles.input, { color: theme.text }]}
+                onSubmitEditing={handleSave}
+                returnKeyType="done"
+                accessibilityLabel="Budget amount"
+              />
+            </View>
           </View>
-        </View>
-        <View style={styles.rowGap}>
+          {error ? (
+            <ThemedText type="small" style={{ color: theme.danger }}>
+              {error}
+            </ThemedText>
+          ) : null}
+          {saved ? (
+            <ThemedText type="small" style={{ color: theme.success }}>
+              Saved.
+            </ThemedText>
+          ) : null}
           <Button
-            title="Log out"
-            variant="secondary"
-            icon="log-out-outline"
-            onPress={handleLogout}
-            style={styles.flex}
+            title="Save changes"
+            icon="save-outline"
+            onPress={handleSave}
+            loading={saving}
           />
-          <Button
-            title="Switch account"
-            variant="ghost"
-            icon="swap-horizontal-outline"
-            onPress={handleLogout}
-            style={styles.flex}
-          />
-        </View>
-      </Card>
+          <ThemedText type="caption" themeColor="textSecondary">
+            Weeks start on Sunday · Currency: USD
+          </ThemedText>
+        </Card>
+      ) : null}
+
+      {isBackendAccount && moneyTab === 'payday' ? <PaydaySettingsCard /> : null}
+
+      {isBackendAccount && moneyTab === 'limits' ? <CategoryLimitsCard /> : null}
 
       {isBackendAccount ? (
         <>
-          <ProfilePictureCard key={`avatar-${user.id}`} user={user} />
+          <SectionHeading label="Look" />
           <BackgroundColorCard key={`background-${user.id}`} />
-          <PersonalInfoCard key={`info-${user.id}`} user={user} />
-          <ChangePasswordCard key={`password-${user.id}`} />
         </>
       ) : null}
-
-      <Card style={styles.cardStack}>
-        <ThemedText type="smallBold">Budget</ThemedText>
-        <ThemedText type="caption" themeColor="textSecondary">
-          Change how often you check in and how much you can spend.
-        </ThemedText>
-        <SegmentedControl options={PERIOD_OPTIONS} value={periodType} onChange={setPeriodType} />
-        <View style={styles.field}>
-          <ThemedText type="label" themeColor="textSecondary">
-            {periodType === 'daily' ? 'Daily' : 'Weekly'} budget
-          </ThemedText>
-          <View
-            style={[
-              styles.inputRow,
-              { backgroundColor: theme.backgroundElement, borderColor: theme.border },
-            ]}>
-            <ThemedText type="heading" themeColor="textSecondary">
-              $
-            </ThemedText>
-            <TextInput
-              value={budgetInput}
-              onChangeText={setBudgetInput}
-              inputMode="decimal"
-              placeholder="0.00"
-              placeholderTextColor={theme.textSecondary}
-              style={[styles.input, { color: theme.text }]}
-              onSubmitEditing={handleSave}
-              returnKeyType="done"
-              accessibilityLabel="Budget amount"
-            />
-          </View>
-        </View>
-        {error ? (
-          <ThemedText type="small" style={{ color: theme.danger }}>
-            {error}
-          </ThemedText>
-        ) : null}
-        {saved ? (
-          <ThemedText type="small" style={{ color: theme.success }}>
-            Saved.
-          </ThemedText>
-        ) : null}
-        <Button title="Save changes" icon="save-outline" onPress={handleSave} loading={saving} />
-      </Card>
-
-      {isBackendAccount ? <PaydaySettingsCard /> : null}
-
-      {isBackendAccount ? <CategoryLimitsCard /> : null}
-
-      <Card style={styles.cardStack}>
-        <View style={styles.infoRow}>
-          <Ionicons name="calendar-outline" size={18} color={theme.textSecondary} />
-          <ThemedText type="caption" themeColor="textSecondary">
-            Weeks start on Sunday.
-          </ThemedText>
-        </View>
-        <View style={styles.infoRow}>
-          <Ionicons name="cash-outline" size={18} color={theme.textSecondary} />
-          <ThemedText type="caption" themeColor="textSecondary">
-            Currency: USD
-          </ThemedText>
-        </View>
-      </Card>
 
       <Card tone="danger" style={styles.cardStack}>
         <ThemedText type="smallBold">Danger zone</ThemedText>
@@ -326,6 +308,14 @@ function SettingsForm({ settings, user }: { settings: Settings; user: AppUser })
         }}
       />
     </Page>
+  );
+}
+
+function SectionHeading({ label }: { label: string }) {
+  return (
+    <ThemedText type="label" themeColor="textSecondary">
+      {label}
+    </ThemedText>
   );
 }
 
@@ -548,7 +538,10 @@ function CategoryLimitsCard() {
         <ThemedText type="label" themeColor="textSecondary">
           Category
         </ThemedText>
-        <View style={styles.chipWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}>
           {SPENDING_CATEGORIES.map((item) => {
             const active = item.id === category;
             return (
@@ -567,18 +560,14 @@ function CategoryLimitsCard() {
                   },
                   webCursor,
                 ]}>
-                <Ionicons
-                  name={item.icon}
-                  size={12}
-                  color={active ? theme.primary : theme.textSecondary}
-                />
+                <CategoryIcon icon={item.icon} color={item.color} size={20} iconSize={11} />
                 <ThemedText type="caption" themeColor={active ? 'text' : 'textSecondary'}>
                   {item.label}
                 </ThemedText>
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
       <View style={styles.field}>
@@ -635,10 +624,11 @@ function CategoryLimitsCard() {
             const label = definition?.label ?? limit.category;
             return (
               <View key={limit.category} style={styles.limitRow}>
-                <Ionicons
-                  name={definition?.icon ?? 'ellipsis-horizontal'}
-                  size={16}
-                  color={theme.textSecondary}
+                <CategoryIcon
+                  icon={definition?.icon ?? 'ellipsis-horizontal'}
+                  color={definition?.color}
+                  size={24}
+                  iconSize={13}
                 />
                 <View style={styles.grow}>
                   <ThemedText type="smallBold">{label}</ThemedText>
@@ -663,7 +653,15 @@ function CategoryLimitsCard() {
   );
 }
 
-function ProfilePictureCard({ user }: { user: AppUser }) {
+function ProfileCard({
+  user,
+  onLogout,
+  canEdit,
+}: {
+  user: AppUser;
+  onLogout: () => void;
+  canEdit: boolean;
+}) {
   const theme = useTheme();
   const { updateProfile } = useAuth();
   const [avatarIcon, setAvatarIcon] = useState<string | null>(user.avatarIcon);
@@ -694,102 +692,132 @@ function ProfilePictureCard({ user }: { user: AppUser }) {
 
   return (
     <Card style={styles.cardStack}>
-      <ThemedText type="smallBold">Profile picture</ThemedText>
-      <ThemedText type="caption" themeColor="textSecondary">
-        Pick an icon and color, or keep your initials.
-      </ThemedText>
+      <ThemedText type="smallBold">Profile</ThemedText>
 
-      <View style={styles.previewRow}>
+      <View style={styles.accountRow}>
         <Avatar
           initials={user.initials}
           color={avatarColor}
           icon={avatarIcon}
-          size={56}
-          iconSize={28}
+          size={44}
+          iconSize={22}
         />
+        <View style={styles.grow}>
+          <ThemedText type="smallBold">{user.name}</ThemedText>
+          <ThemedText type="caption" themeColor="textSecondary">
+            {user.email}
+          </ThemedText>
+        </View>
       </View>
 
-      <View style={styles.avatarGrid}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Use initials"
-          accessibilityState={{ selected: avatarIcon === null }}
-          onPress={() => setAvatarIcon(null)}
-          style={[
-            styles.avatarChoice,
-            {
-              backgroundColor:
-                avatarIcon === null ? theme.backgroundSelected : theme.backgroundElement,
-              borderColor: avatarIcon === null ? theme.primary : theme.border,
-            },
-            webCursor,
-          ]}>
-          <ThemedText type="smallBold" themeColor="textSecondary">
-            {user.initials}
+      {canEdit ? (
+        <>
+          <ThemedText type="caption" themeColor="textSecondary">
+            Pick an icon and color, or keep your initials.
           </ThemedText>
-        </Pressable>
-        {AVATAR_ICONS.map((icon) => {
-          const selected = avatarIcon === icon;
-          return (
+
+          <View style={styles.avatarGrid}>
             <Pressable
-              key={icon}
               accessibilityRole="button"
-              accessibilityLabel={icon}
-              accessibilityState={{ selected }}
-              onPress={() => setAvatarIcon(icon)}
+              accessibilityLabel="Use initials"
+              accessibilityState={{ selected: avatarIcon === null }}
+              onPress={() => setAvatarIcon(null)}
               style={[
                 styles.avatarChoice,
                 {
-                  backgroundColor: selected
-                    ? theme.backgroundSelected
-                    : theme.backgroundElement,
-                  borderColor: selected ? theme.primary : theme.border,
+                  backgroundColor:
+                    avatarIcon === null
+                      ? theme.backgroundSelected
+                      : theme.backgroundElement,
+                  borderColor: avatarIcon === null ? theme.primary : theme.border,
                 },
                 webCursor,
               ]}>
-              <Ionicons
-                name={icon}
-                size={20}
-                color={selected ? theme.primary : theme.textSecondary}
-              />
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                {user.initials}
+              </ThemedText>
             </Pressable>
-          );
-        })}
-      </View>
+            {AVATAR_ICONS.map((icon) => {
+              const selected = avatarIcon === icon;
+              return (
+                <Pressable
+                  key={icon}
+                  accessibilityRole="button"
+                  accessibilityLabel={icon}
+                  accessibilityState={{ selected }}
+                  onPress={() => setAvatarIcon(icon)}
+                  style={[
+                    styles.avatarChoice,
+                    {
+                      backgroundColor: selected
+                        ? theme.backgroundSelected
+                        : theme.backgroundElement,
+                      borderColor: selected ? theme.primary : theme.border,
+                    },
+                    webCursor,
+                  ]}>
+                  <Ionicons
+                    name={icon}
+                    size={20}
+                    color={selected ? theme.primary : theme.textSecondary}
+                  />
+                </Pressable>
+              );
+            })}
+          </View>
 
-      <View style={styles.colorRow}>
-        {AVATAR_COLORS.map((color) => {
-          const selected = avatarColor === color;
-          return (
-            <Pressable
-              key={color}
-              accessibilityRole="button"
-              accessibilityLabel={`Avatar color ${color}`}
-              accessibilityState={{ selected }}
-              onPress={() => setAvatarColor(color)}
-              style={[
-                styles.colorChoice,
-                { backgroundColor: color, borderColor: selected ? theme.text : color },
-                webCursor,
-              ]}>
-              {selected ? <Ionicons name="checkmark" size={16} color="#FFFFFF" /> : null}
-            </Pressable>
-          );
-        })}
-      </View>
+          <View style={styles.colorRow}>
+            {AVATAR_COLORS.map((color) => {
+              const selected = avatarColor === color;
+              return (
+                <Pressable
+                  key={color}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Avatar color ${color}`}
+                  accessibilityState={{ selected }}
+                  onPress={() => setAvatarColor(color)}
+                  style={[
+                    styles.colorChoice,
+                    { backgroundColor: color, borderColor: selected ? theme.text : color },
+                    webCursor,
+                  ]}>
+                  {selected ? <Ionicons name="checkmark" size={16} color="#FFFFFF" /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
 
-      {error ? (
-        <ThemedText type="small" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
+          {error ? (
+            <ThemedText type="small" style={{ color: theme.danger }}>
+              {error}
+            </ThemedText>
+          ) : null}
+          {saved ? (
+            <ThemedText type="small" style={{ color: theme.success }}>
+              Saved.
+            </ThemedText>
+          ) : null}
+
+          <Button title="Save" icon="save-outline" onPress={handleSave} loading={saving} />
+        </>
       ) : null}
-      {saved ? (
-        <ThemedText type="small" style={{ color: theme.success }}>
-          Saved.
-        </ThemedText>
-      ) : null}
 
-      <Button title="Save" icon="save-outline" onPress={handleSave} loading={saving} />
+      <View style={styles.rowGap}>
+        <Button
+          title="Log out"
+          variant="secondary"
+          icon="log-out-outline"
+          onPress={onLogout}
+          style={styles.flex}
+        />
+        <Button
+          title="Switch account"
+          variant="ghost"
+          icon="swap-horizontal-outline"
+          onPress={onLogout}
+          style={styles.flex}
+        />
+      </View>
     </Card>
   );
 }
@@ -1014,6 +1042,19 @@ function ChangePasswordCard() {
   const [error, setError] = useState<string | null>(null);
   const [changed, setChanged] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState(false);
+
+  const close = () => {
+    if (saving) {
+      return;
+    }
+    setEditing(false);
+    setCurrentPassword('');
+    setNewPassword('');
+    setConfirmPassword('');
+    setError(null);
+    setChanged(false);
+  };
 
   const edit = (setter: (value: string) => void) => (text: string) => {
     setter(text);
@@ -1060,73 +1101,91 @@ function ChangePasswordCard() {
         Other devices are signed out after a change. This one stays signed in.
       </ThemedText>
 
-      <SecretInput
-        label="Current password"
-        value={currentPassword}
-        onChange={edit(setCurrentPassword)}
-        show={showCurrent}
-        onToggleShow={() => setShowCurrent((prev) => !prev)}
-        placeholder="Your current password"
-        autoComplete="current-password"
-      />
-      <SecretInput
-        label="New password"
-        value={newPassword}
-        onChange={edit(setNewPassword)}
-        show={showNew}
-        onToggleShow={() => setShowNew((prev) => !prev)}
-        placeholder="Create a new password"
-        autoComplete="new-password"
-      />
+      {editing ? (
+        <>
+          <SecretInput
+            label="Current password"
+            value={currentPassword}
+            onChange={edit(setCurrentPassword)}
+            show={showCurrent}
+            onToggleShow={() => setShowCurrent((prev) => !prev)}
+            placeholder="Your current password"
+            autoComplete="current-password"
+          />
+          <SecretInput
+            label="New password"
+            value={newPassword}
+            onChange={edit(setNewPassword)}
+            show={showNew}
+            onToggleShow={() => setShowNew((prev) => !prev)}
+            placeholder="Create a new password"
+            autoComplete="new-password"
+          />
 
-      <View style={styles.requirements}>
-        <ThemedText type="caption" themeColor="textSecondary">
-          Password requirements:
-        </ThemedText>
-        {PASSWORD_RULES.map((rule) => {
-          const met = rule.test(newPassword);
-          return (
-            <View key={rule.label} style={styles.ruleRow}>
-              <Ionicons
-                name={met ? 'checkmark-circle' : 'ellipse-outline'}
-                size={14}
-                color={met ? theme.success : theme.textSecondary}
-              />
-              <ThemedText type="caption" themeColor={met ? 'success' : 'textSecondary'}>
-                {rule.label}
-              </ThemedText>
-            </View>
-          );
-        })}
-      </View>
+          <View style={styles.requirements}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Password requirements:
+            </ThemedText>
+            {PASSWORD_RULES.map((rule) => {
+              const met = rule.test(newPassword);
+              return (
+                <View key={rule.label} style={styles.ruleRow}>
+                  <Ionicons
+                    name={met ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={14}
+                    color={met ? theme.success : theme.textSecondary}
+                  />
+                  <ThemedText
+                    type="caption"
+                    themeColor={met ? 'success' : 'textSecondary'}>
+                    {rule.label}
+                  </ThemedText>
+                </View>
+              );
+            })}
+          </View>
 
-      <SecretInput
-        label="Confirm new password"
-        value={confirmPassword}
-        onChange={edit(setConfirmPassword)}
-        show={showConfirm}
-        onToggleShow={() => setShowConfirm((prev) => !prev)}
-        placeholder="Re-enter the new password"
-        autoComplete="new-password"
-      />
+          <SecretInput
+            label="Confirm new password"
+            value={confirmPassword}
+            onChange={edit(setConfirmPassword)}
+            show={showConfirm}
+            onToggleShow={() => setShowConfirm((prev) => !prev)}
+            placeholder="Re-enter the new password"
+            autoComplete="new-password"
+          />
 
-      {error ? (
-        <ThemedText type="small" style={{ color: theme.danger }}>
-          {error}
-        </ThemedText>
-      ) : null}
-      {changed ? (
-        <ThemedText type="small" style={{ color: theme.success }}>
-          Password changed. Other devices were signed out.
-        </ThemedText>
-      ) : null}
+          {error ? (
+            <ThemedText type="small" style={{ color: theme.danger }}>
+              {error}
+            </ThemedText>
+          ) : null}
+          {changed ? (
+            <ThemedText type="small" style={{ color: theme.success }}>
+              Password changed. Other devices were signed out.
+            </ThemedText>
+          ) : null}
 
-      <Button
-        title="Change password"
-        icon="lock-closed-outline"
-        onPress={handleSave}
-        loading={saving}
-      />
+          <Button
+            title="Change password"
+            icon="lock-closed-outline"
+            onPress={handleSave}
+            loading={saving}
+          />
+          <Button
+            title="Cancel"
+            variant="ghost"
+            onPress={close}
+            disabled={saving}
+          />
+        </>
+      ) : (
+        <Button
+          title="Change password"
+          icon="lock-closed-outline"
+          onPress={() => setEditing(true)}
+        />
+      )}
     </Card>
   );
 }
@@ -1199,10 +1258,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: Spacing.two,
   },
-  previewRow: {
-    alignItems: 'center',
-    paddingVertical: Spacing.one,
-  },
   avatarGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -1267,9 +1322,9 @@ const styles = StyleSheet.create({
   field: {
     gap: Spacing.one,
   },
-  chipWrap: {
+  chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: Spacing.one,
   },
   chip: {
@@ -1308,11 +1363,6 @@ const styles = StyleSheet.create({
     minHeight: 48,
     fontSize: 22,
     fontWeight: '700',
-  },
-  infoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
   },
   textInput: {
     borderWidth: 1,

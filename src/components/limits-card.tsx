@@ -1,14 +1,13 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
+import { CategoryIcon } from '@/components/category-icon';
 import { ProgressBar } from '@/components/progress-bar';
 import { ThemedText } from '@/components/themed-text';
 import { SPENDING_CATEGORIES } from '@/constants/categories';
 import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
 import { limitMessage } from '@/lib/limits';
 import { fetchLimits, type CategoryLimit } from '@/lib/limits-api';
 import { formatMoney } from '@/lib/money';
@@ -16,7 +15,6 @@ import { loadSessionToken } from '@/storage/session';
 import { useApp } from '@/store/app-context';
 
 export function LimitsCard() {
-  const theme = useTheme();
   const { settings } = useApp();
   const currency = settings?.currency ?? 'USD';
   // Demo accounts have no backend token, so there are no limits to load.
@@ -64,10 +62,11 @@ export function LimitsCard() {
           <View key={limit.category} style={styles.limitRow}>
             <View style={styles.limitHeader}>
               <View style={styles.categoryLabel}>
-                <Ionicons
-                  name={category?.icon ?? 'ellipsis-horizontal'}
-                  size={16}
-                  color={theme.textSecondary}
+                <CategoryIcon
+                  icon={category?.icon ?? 'ellipsis-horizontal'}
+                  color={category?.color}
+                  size={24}
+                  iconSize={13}
                 />
                 <ThemedText type="smallBold">{category?.label ?? limit.category}</ThemedText>
               </View>

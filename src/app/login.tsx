@@ -187,7 +187,7 @@ export default function LoginScreen() {
               <View style={styles.demoText}>
                 <ThemedText type="smallBold">{user.name}</ThemedText>
                 <ThemedText type="caption" themeColor="textSecondary">
-                  {user.email} · {user.persona}
+                  {user.email}
                 </ThemedText>
               </View>
               <Ionicons name="arrow-forward" size={18} color={theme.textSecondary} />

@@ -40,13 +40,14 @@ For what each piece of code does, see [CODE-GUIDE.md](CODE-GUIDE.md).
 | 21 | Screens stay above the phone's bottom buttons | #15 |
 | 22 | Splash screen | #16 |
 | 23 | Payday countdown | #17 |
-| 24 | Category limits | in progress |
+| 24 | Category limits | #18 |
+| 25 | Cleanup: no repeated info, smaller cards, category colors, Settings tabs | in progress |
 
 ## Backend in numbers
 
 - 13 MySQL tables: users, sessions, settings, spending, savings_goals, bills, bill_payments, profiles, reward_balances, reward_spin_awards, reward_history, paydays, category_limits
 - 13 backend tests, all passing
-- 213 app tests, all passing; typecheck and lint clean
+- 217 app tests, all passing; typecheck and lint clean
 
 ## How I worked
 
@@ -60,6 +61,6 @@ For what each piece of code does, see [CODE-GUIDE.md](CODE-GUIDE.md).
 
 The group didn't respond for a week, so from December 12 I merged my own pull requests.
 
-## Ideas for later
+## Left out on purpose
 
-Export to a spreadsheet, bar code scanning.
+Export to a spreadsheet and scanning bar codes. The app has what it needs.

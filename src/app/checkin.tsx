@@ -13,6 +13,7 @@ import {
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { CategoryIcon } from '@/components/category-icon';
 import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { ProgressBar } from '@/components/progress-bar';
@@ -198,7 +199,12 @@ function SpendingForm({ dateKey, settings }: { dateKey: string; settings: Settin
                     ],
                   ]}>
                   <View style={styles.categoryLabel}>
-                    <Ionicons name={category.icon} size={16} color={theme.textSecondary} />
+                    <CategoryIcon
+                      icon={category.icon}
+                      color={category.color}
+                      size={24}
+                      iconSize={13}
+                    />
                     <ThemedText type="small" style={styles.grow}>
                       {category.label}
                     </ThemedText>

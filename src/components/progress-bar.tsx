@@ -9,10 +9,13 @@ type Tone = 'primary' | 'success' | 'danger' | 'warning';
 export function ProgressBar({
   value,
   tone = 'primary',
+  color,
   height = 10,
 }: {
   value: number;
   tone?: Tone;
+  /** Overrides the tone color, e.g. for a category's own color. */
+  color?: string;
   height?: number;
 }) {
   const theme = useTheme();
@@ -53,7 +56,7 @@ export function ProgressBar({
       <Animated.View
         style={[
           styles.fill,
-          { width, backgroundColor: colors[tone], borderRadius: height / 2 },
+          { width, backgroundColor: color ?? colors[tone], borderRadius: height / 2 },
         ]}
       />
     </View>

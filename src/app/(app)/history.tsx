@@ -6,6 +6,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { CategoryIcon } from '@/components/category-icon';
 import { LoadError } from '@/components/load-error';
 import { Loading } from '@/components/loading';
 import { Page } from '@/components/page';
@@ -34,7 +35,6 @@ export default function HistoryScreen() {
     settings,
     spendingEntries,
     checkins,
-    loggingStreak,
     loadError,
     retryLoad,
   } = useApp();
@@ -104,7 +104,6 @@ export default function HistoryScreen() {
     comparisonColor = theme.warning;
   }
 
-  const totalLogged = spendingEntries.reduce((sum, entry) => sum + entry.totalCents, 0);
   const categoryTotals = categoryTotalsLast30Days(spendingEntries, today);
   const last30DaysTotal = categoryTotals.reduce((sum, item) => sum + item.totalCents, 0);
 
@@ -161,26 +160,6 @@ export default function HistoryScreen() {
         </ThemedText>
       </Card>
 
-      <View style={styles.statGrid}>
-        <Card style={styles.statCard}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Total logged, all time
-          </ThemedText>
-          <ThemedText type="subtitle">{formatMoney(totalLogged, currency)}</ThemedText>
-        </Card>
-        <Card style={styles.statCard}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Best logging streak
-          </ThemedText>
-          <ThemedText type="subtitle" style={{ color: theme.warning }}>
-            {loggingStreak.best}
-          </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {loggingStreak.best === 1 ? 'day in a row' : 'days in a row'}
-          </ThemedText>
-        </Card>
-      </View>
-
       {categoryTotals.length > 0 ? (
         <Card style={styles.chart}>
           <View style={styles.chartHeader}>
@@ -197,10 +176,11 @@ export default function HistoryScreen() {
               return (
                 <View key={item.category} style={styles.chartRow}>
                   <View style={styles.chartRowHeader}>
-                    <Ionicons
-                      name={definition?.icon ?? 'ellipsis-horizontal'}
-                      size={16}
-                      color={theme.primary}
+                    <CategoryIcon
+                      icon={definition?.icon ?? 'ellipsis-horizontal'}
+                      color={definition?.color}
+                      size={24}
+                      iconSize={13}
                     />
                     <ThemedText type="small" style={styles.grow} numberOfLines={1}>
                       {definition?.label ?? item.category}
@@ -215,7 +195,11 @@ export default function HistoryScreen() {
                       {item.percent === 0 ? '<1%' : `${item.percent}%`}
                     </ThemedText>
                   </View>
-                  <ProgressBar value={item.totalCents / last30DaysTotal} height={8} />
+                  <ProgressBar
+                    value={item.totalCents / last30DaysTotal}
+                    color={definition?.color}
+                    height={8}
+                  />
                 </View>
               );
             })}
@@ -233,41 +217,51 @@ export default function HistoryScreen() {
           <Button title="Log spending" icon="add" onPress={() => router.push('/checkin')} />
         </Card>
       ) : (
-        <View style={styles.list}>
-          {spendingEntries.map((entry) => {
+        <Card style={styles.daysCard}>
+          <ThemedText type="smallBold">Recent days</ThemedText>
+          {spendingEntries.map((entry, index) => {
             const categoryCount = Object.values(entry.amounts).filter(
               (value) => (value ?? 0) > 0,
             ).length;
             return (
-              <Card key={entry.id} style={styles.entryRow}>
-                <View style={styles.grow}>
-                  <ThemedText type="smallBold">{formatDayLabel(entry.dateKey)}</ThemedText>
-                  <ThemedText type="caption" themeColor="textSecondary">
-                    {categoryCount} categor{categoryCount === 1 ? 'y' : 'ies'}
+              <View key={entry.id}>
+                {index > 0 ? (
+                  <View
+                    style={[styles.rowDivider, { backgroundColor: theme.border }]}
+                  />
+                ) : null}
+                <View style={styles.entryRow}>
+                  <View style={styles.grow}>
+                    <ThemedText type="smallBold">{formatDayLabel(entry.dateKey)}</ThemedText>
+                    <ThemedText type="caption" themeColor="textSecondary">
+                      {categoryCount} categor{categoryCount === 1 ? 'y' : 'ies'}
+                    </ThemedText>
+                  </View>
+                  <ThemedText type="smallBold">
+                    {formatMoney(entry.totalCents, currency)}
                   </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit entry for ${formatDayLabel(entry.dateKey)}`}
+                    onPress={() =>
+                      router.push({ pathname: '/checkin', params: { date: entry.dateKey } })
+                    }
+                    style={({ pressed }) => [
+                      styles.editButton,
+                      { borderColor: theme.border },
+                      webCursor,
+                      { opacity: pressed ? 0.7 : 1 },
+                    ]}>
+                    <Ionicons name="create-outline" size={14} color={theme.primary} />
+                    <ThemedText type="caption" style={{ color: theme.primary }}>
+                      Edit
+                    </ThemedText>
+                  </Pressable>
                 </View>
-                <ThemedText type="smallBold">{formatMoney(entry.totalCents, currency)}</ThemedText>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Edit entry for ${formatDayLabel(entry.dateKey)}`}
-                  onPress={() =>
-                    router.push({ pathname: '/checkin', params: { date: entry.dateKey } })
-                  }
-                  style={({ pressed }) => [
-                    styles.editButton,
-                    { borderColor: theme.border },
-                    webCursor,
-                    { opacity: pressed ? 0.7 : 1 },
-                  ]}>
-                  <Ionicons name="create-outline" size={14} color={theme.primary} />
-                  <ThemedText type="caption" style={{ color: theme.primary }}>
-                    Edit
-                  </ThemedText>
-                </Pressable>
-              </Card>
+              </View>
             );
           })}
-        </View>
+        </Card>
       )}
     </Page>
   );
@@ -279,9 +273,6 @@ const styles = StyleSheet.create({
   // Two by two; flexGrow keeps the cells even and lets long labels wrap.
   summaryGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   summaryCell: { flexBasis: '40%', flexGrow: 1, minWidth: 0, gap: Spacing.one },
-  // Three across on a computer, two and then one on a phone.
-  statGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
-  statCard: { flexGrow: 1, flexBasis: 130, gap: Spacing.one },
   chart: { gap: Spacing.three },
   chartHeader: { gap: 2 },
   chartRows: { gap: Spacing.two },
@@ -292,7 +283,8 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   percent: { minWidth: 32, textAlign: 'right' },
-  list: { gap: Spacing.two },
+  daysCard: { gap: Spacing.two },
+  rowDivider: { height: StyleSheet.hairlineWidth, marginVertical: Spacing.two },
   entryRow: {
     flexDirection: 'row',
     alignItems: 'center',

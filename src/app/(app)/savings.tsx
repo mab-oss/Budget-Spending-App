@@ -287,8 +287,7 @@ function SavingsManager() {
         </ThemedText>
         <ThemedText type="heading">Savings</ThemedText>
         <ThemedText themeColor="textSecondary">
-          Savings goals only track what you put aside. This moves no real money and does not
-          change your spending budget.
+          Track what you put aside. No real money moves.
         </ThemedText>
       </View>
 
@@ -610,15 +609,15 @@ function SavingsManager() {
                       disabled={goal.savedCents <= 0}
                       style={styles.flex}
                     />
+                    <Button
+                      title="Delete"
+                      variant="danger"
+                      icon="trash-outline"
+                      onPress={() => setDeleteTarget(goal)}
+                      style={styles.smallButton}
+                    />
                   </View>
                 )}
-
-                <Button
-                  title="Delete goal"
-                  variant="danger"
-                  icon="trash-outline"
-                  onPress={() => setDeleteTarget(goal)}
-                />
               </Card>
             );
           })}
@@ -754,6 +753,11 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  smallButton: {
+    minHeight: 0,
+    paddingVertical: Spacing.one,
+    paddingHorizontal: Spacing.two,
   },
   list: {
     gap: Spacing.two,
