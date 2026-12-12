@@ -8,6 +8,7 @@ import { BillsDueCard } from '@/components/bills-due-card';
 import { Button } from '@/components/button';
 import { Card, CardFadeProvider } from '@/components/card';
 import { GettingStartedCard } from '@/components/getting-started-card';
+import { LimitsCard } from '@/components/limits-card';
 import { LoadError } from '@/components/load-error';
 import { OverBudgetAlert } from '@/components/over-budget-alert';
 import { Loading } from '@/components/loading';
@@ -245,6 +246,8 @@ export default function HomeScreen() {
         <GettingStartedCard />
 
         <PaydayCard />
+
+        <LimitsCard />
 
         <BillsDueCard />
 

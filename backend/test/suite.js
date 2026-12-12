@@ -256,6 +256,50 @@ export function runSuite(openDatabase) {
     assert.equal((await call('GET', '/payday')).data, null);
   });
 
+  test('category limits: weekly and monthly, close and over', async () => {
+    const person = { fullName: 'Limits', email: 'limits@example.com', password: 'password5' };
+    const me = (await call('POST', '/auth/signup', person)).data.token;
+    // Weeks start on Monday, so this week is Dec 7 to Dec 13
+    await call('PUT', '/settings', { periodType: 'daily', budgetCents: 50000, weekStartDay: 1 }, me);
+    await call('PUT', '/spending/2026-12-01', { amounts: { groceries: 30000 } }, me);
+    await call('PUT', '/spending/2026-12-06', { amounts: { restaurants: 4000 } }, me); // last week
+    await call('PUT', '/spending/2026-12-08', { amounts: { restaurants: 7000 } }, me);
+    assert.deepEqual((await call('GET', '/limits', undefined, me)).data, []);
+
+    assert.equal((await call('PUT', '/limits/candy', { limitCents: 100, period: 'weekly' }, me)).status, 400);
+    assert.equal((await call('PUT', '/limits/restaurants', { limitCents: 0, period: 'weekly' }, me)).status, 400);
+    assert.equal((await call('PUT', '/limits/restaurants', { limitCents: 100, period: 'daily' }, me)).status, 400);
+
+    const food = (await call('PUT', '/limits/restaurants', { limitCents: 10000, period: 'weekly' }, me)).data;
+    assert.deepEqual(food, {
+      category: 'restaurants', period: 'weekly', limitCents: 10000, spentCents: 7000, leftCents: 3000,
+      percent: 70, status: 'ok', start: '2026-12-07', end: '2026-12-13',
+    });
+    await call('PUT', '/spending/2026-12-09', { amounts: { restaurants: 1500, groceries: 2000 } }, me);
+    const groceries = (await call('PUT', '/limits/groceries', { limitCents: 30000, period: 'monthly' }, me)).data;
+    assert.equal(groceries.spentCents, 32000);
+    assert.equal(groceries.leftCents, -2000);
+    assert.equal(groceries.status, 'over');
+    assert.equal(groceries.start, '2026-12-01');
+    assert.equal(groceries.end, '2026-12-31');
+
+    const list = (await call('GET', '/limits', undefined, me)).data;
+    assert.deepEqual(list.map((l) => [l.category, l.status, l.percent]), [
+      ['groceries', 'over', 107],
+      ['restaurants', 'close', 85],
+    ]);
+    // Editing a limit replaces it
+    const edited = (await call('PUT', '/limits/restaurants', { limitCents: 20000, period: 'monthly' }, me)).data;
+    assert.equal(edited.spentCents, 12500);
+    assert.equal((await call('GET', '/limits', undefined, me)).data.length, 2);
+
+    assert.deepEqual((await call('GET', '/limits')).data, []); // private to each user
+    assert.equal((await call('DELETE', '/limits/groceries', undefined, me)).status, 200);
+    assert.equal((await call('GET', '/limits', undefined, me)).data.length, 1);
+    await call('DELETE', '/settings', undefined, me); // start over clears limits
+    assert.deepEqual((await call('GET', '/limits', undefined, me)).data, []);
+  });
+
   test('log out ends the session', async () => {
     assert.equal((await call('POST', '/auth/logout')).status, 200);
     assert.equal((await call('GET', '/me')).status, 401);
