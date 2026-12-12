@@ -50,24 +50,56 @@ function dateKey(value, label) {
 
 // ---------- Accounts ----------
 
+// Choices for the profile. The app shows these same lists.
+const AVATAR_ICONS = [
+  'person', 'happy', 'rocket', 'paw', 'leaf', 'planet',
+  'game-controller', 'musical-notes', 'basketball', 'heart', 'star', 'cafe',
+];
+const AVATAR_COLORS = ['#208AEF', '#16A34A', '#D97706', '#7C3AED', '#DB2777', '#0891B2'];
+const THEMES = ['default', 'ocean', 'forest', 'sunset'];
+
+/** The user's avatar and theme. null avatar values mean "use initials and the default color". */
+async function loadProfile(db, userId) {
+  const [row] = await db.all('SELECT * FROM profiles WHERE user_id = ?', [userId]);
+  return {
+    avatarIcon: row?.avatar_icon ?? null,
+    avatarColor: row?.avatar_color ?? null,
+    theme: row?.theme ?? 'default',
+  };
+}
+
+async function showUser(db, user) {
+  return { id: user.id, fullName: user.full_name, email: user.email, ...(await loadProfile(db, user.id)) };
+}
+
 async function startSession(db, user) {
   const token = newToken();
   await db.run('DELETE FROM sessions WHERE expires_at < ?', [Date.now()]);
   await db.run('INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)', [
     hashToken(token), user.id, Date.now() + SESSION_MS,
   ]);
-  return { token, user: { id: user.id, fullName: user.full_name, email: user.email } };
+  return { token, user: await showUser(db, user) };
 }
 
-async function signup({ db, body }) {
-  const fullName = text(body.fullName, 'full name');
-  const email = text(body.email, 'email address', 190).toLowerCase();
+function readEmail(value) {
+  const email = text(value, 'email address', 190).toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new ApiError(400, 'Enter a valid email address.');
-  const password = typeof body.password === 'string' ? body.password : '';
+  return email;
+}
+
+function readNewPassword(value) {
+  const password = typeof value === 'string' ? value : '';
   // Same rules as src/lib/signup.ts in the app
   if (password.length < 8 || password.length > 200 || !/[a-zA-Z]/.test(password) || !/\d/.test(password)) {
     throw new ApiError(400, 'Password needs at least 8 characters, one letter and one number.');
   }
+  return password;
+}
+
+async function signup({ db, body }) {
+  const fullName = text(body.fullName, 'full name');
+  const email = readEmail(body.email);
+  const password = readNewPassword(body.password);
   const user = { id: randomUUID(), full_name: fullName, email };
   try {
     await db.run('INSERT INTO users (id, full_name, email, password_hash) VALUES (?, ?, ?, ?)', [
@@ -95,8 +127,53 @@ async function logout({ db, tokenHash }) {
   return { ok: true };
 }
 
-async function getMe({ user }) {
-  return { id: user.id, fullName: user.full_name, email: user.email };
+async function getMe({ db, user }) {
+  return showUser(db, user);
+}
+
+/** Changes the name and email. */
+async function updateAccount({ db, user, body }) {
+  const fullName = text(body.fullName, 'full name');
+  const email = readEmail(body.email);
+  try {
+    await db.run('UPDATE users SET full_name = ?, email = ? WHERE id = ?', [fullName, email, user.id]);
+  } catch (error) {
+    if (db.isDuplicate(error)) throw new ApiError(409, 'That email already has an account.');
+    throw error;
+  }
+  return showUser(db, { id: user.id, full_name: fullName, email });
+}
+
+/** Changes the password. Other devices are signed out; this one stays signed in. */
+async function changePassword({ db, user, body, tokenHash }) {
+  const current = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  const [row] = await db.all('SELECT password_hash FROM users WHERE id = ?', [user.id]);
+  if (!current || !(await passwordMatches(current, row.password_hash))) {
+    throw new ApiError(400, 'Your current password is not correct.');
+  }
+  const password = readNewPassword(body.newPassword);
+  await db.transaction(async (tx) => {
+    await tx.run('UPDATE users SET password_hash = ? WHERE id = ?', [await hashPassword(password), user.id]);
+    await tx.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [user.id, tokenHash]);
+  });
+  return { ok: true };
+}
+
+/** Saves the avatar and theme. Send null for avatarIcon or avatarColor to go back to the default. */
+async function saveProfile({ db, user, body }) {
+  const avatarIcon = body.avatarIcon === null ? null : oneOf(body.avatarIcon, AVATAR_ICONS, 'avatarIcon');
+  const avatarColor = body.avatarColor === null ? null : oneOf(body.avatarColor, AVATAR_COLORS, 'avatarColor');
+  const theme = oneOf(body.theme, THEMES, 'theme');
+  const changed = await db.run(
+    'UPDATE profiles SET avatar_icon = ?, avatar_color = ?, theme = ? WHERE user_id = ?',
+    [avatarIcon, avatarColor, theme, user.id],
+  );
+  if (changed === 0) {
+    await db.run('INSERT INTO profiles (avatar_icon, avatar_color, theme, user_id) VALUES (?, ?, ?, ?)', [
+      avatarIcon, avatarColor, theme, user.id,
+    ]);
+  }
+  return showUser(db, user);
 }
 
 // ---------- Budget settings ----------
@@ -413,6 +490,9 @@ const PUBLIC_ROUTES = [
 const PRIVATE_ROUTES = [
   ['POST', /^\/api\/auth\/logout$/, logout],
   ['GET', /^\/api\/me$/, getMe],
+  ['PUT', /^\/api\/profile$/, saveProfile],
+  ['PUT', /^\/api\/account$/, updateAccount],
+  ['PUT', /^\/api\/account\/password$/, changePassword],
   ['GET', /^\/api\/settings$/, getSettings],
   ['PUT', /^\/api\/settings$/, saveSettings],
   ['DELETE', /^\/api\/settings$/, deleteSettings],

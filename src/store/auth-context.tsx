@@ -9,7 +9,13 @@ import {
 } from 'react';
 
 import { DEMO_USERS, findDemoUserByCredentials, findDemoUserById } from '@/constants/demo-users';
+import { THEME_NAMES, type ThemeName } from '@/constants/theme';
 import { ApiError, apiRequest } from '@/lib/api';
+import {
+  saveProfile,
+  updateAccount as updateAccountApi,
+  type ProfileUser,
+} from '@/lib/profile-api';
 import { ensureDemoData } from '@/storage/seed';
 import {
   clearSession,
@@ -32,11 +38,7 @@ export interface SignupInput {
 }
 
 /** What the backend sends back for a user. */
-interface ApiUser {
-  id: string;
-  fullName: string;
-  email: string;
-}
+type ApiUser = ProfileUser;
 
 interface AuthResponse {
   token: string;
@@ -46,11 +48,19 @@ interface AuthResponse {
 interface AuthContextValue {
   ready: boolean;
   currentUser: AppUser | null;
+  /** The saved background theme; "default" for demo accounts and when signed out. */
+  theme: ThemeName;
   demoUsers: DemoUser[];
   login: (email: string, password: string) => Promise<LoginResult>;
   loginAs: (userId: string) => LoginResult;
   signup: (input: SignupInput) => Promise<LoginResult>;
   logout: () => Promise<void>;
+  updateProfile: (patch: {
+    avatarIcon?: string | null;
+    avatarColor?: string | null;
+    theme?: ThemeName;
+  }) => Promise<void>;
+  updateAccount: (input: { fullName: string; email: string }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -83,7 +93,8 @@ function toAppUser(user: ApiUser): AppUser {
     name: user.fullName,
     email: user.email,
     initials: initialsFor(user.fullName),
-    color: colorFor(user.id),
+    color: user.avatarColor ?? colorFor(user.id),
+    avatarIcon: user.avatarIcon,
     persona: 'BudgetQuest member',
     periodType: 'daily',
     budgetCents: 0,
@@ -94,8 +105,16 @@ function messageFor(error: unknown): string {
   return error instanceof Error && error.message ? error.message : 'Something went wrong.';
 }
 
+/** The backend only sends known theme names, but fall back to the default. */
+function toThemeName(value: string): ThemeName {
+  return (THEME_NAMES as readonly string[]).includes(value)
+    ? (value as ThemeName)
+    : 'default';
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
+  const [theme, setTheme] = useState<ThemeName>('default');
   const [ready, setReady] = useState(false);
 
   // Restore the session on page load. A saved token is checked with GET /me.
@@ -110,6 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const user = await apiRequest<ApiUser>('/me');
             if (!cancelled) {
               setCurrentUser(toAppUser(user));
+              setTheme(toThemeName(user.theme));
             }
           } catch (error) {
             // Only throw the token away when the backend says it is invalid.
@@ -123,6 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             ensureDemoData(user);
             if (!cancelled) {
               setCurrentUser(user);
+              setTheme('default');
             }
           } else {
             clearSession();
@@ -149,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ensureDemoData(user);
     saveSession(user.id);
     setCurrentUser(user);
+    setTheme('default');
     return { ok: true };
   }, []);
 
@@ -166,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         });
         saveSessionToken(data.token);
         setCurrentUser(toAppUser(data.user));
+        setTheme(toThemeName(data.user.theme));
         return { ok: true };
       } catch (error) {
         return { ok: false, error: messageFor(error) };
@@ -186,6 +209,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       saveSessionToken(data.token);
       setCurrentUser(toAppUser(data.user));
+      setTheme(toThemeName(data.user.theme));
       return { ok: true };
     } catch (error) {
       return { ok: false, error: messageFor(error) };
@@ -202,19 +226,70 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     clearSession();
     setCurrentUser(null);
+    setTheme('default');
   }, []);
+
+  const updateProfile = useCallback(
+    async (patch: {
+      avatarIcon?: string | null;
+      avatarColor?: string | null;
+      theme?: ThemeName;
+    }) => {
+      // Demo accounts have no backend profile.
+      if (!loadSessionToken() || !currentUser) {
+        return;
+      }
+      const saved = await saveProfile({
+        // Keep the current avatar when only the theme changes.
+        avatarIcon:
+          patch.avatarIcon !== undefined ? patch.avatarIcon : currentUser.avatarIcon,
+        avatarColor:
+          patch.avatarColor !== undefined ? patch.avatarColor : currentUser.color,
+        theme: patch.theme ?? theme,
+      });
+      setCurrentUser(toAppUser(saved));
+      setTheme(toThemeName(saved.theme));
+    },
+    [currentUser, theme],
+  );
+
+  const updateAccount = useCallback(
+    async (input: { fullName: string; email: string }) => {
+      // Demo accounts have no backend account.
+      if (!loadSessionToken()) {
+        return;
+      }
+      const saved = await updateAccountApi(input);
+      setCurrentUser(toAppUser(saved));
+      setTheme(toThemeName(saved.theme));
+    },
+    [],
+  );
 
   const value = useMemo<AuthContextValue>(
     () => ({
       ready,
       currentUser,
+      theme,
       demoUsers: DEMO_USERS,
       login,
       loginAs,
       signup,
       logout,
+      updateProfile,
+      updateAccount,
     }),
-    [ready, currentUser, login, loginAs, signup, logout],
+    [
+      ready,
+      currentUser,
+      theme,
+      login,
+      loginAs,
+      signup,
+      logout,
+      updateProfile,
+      updateAccount,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

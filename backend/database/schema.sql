@@ -76,3 +76,12 @@ CREATE TABLE IF NOT EXISTS bill_payments (
   paid_on DATE NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
+
+-- Each user's avatar and color theme. No row means the defaults.
+CREATE TABLE IF NOT EXISTS profiles (
+  user_id CHAR(36) NOT NULL PRIMARY KEY,
+  avatar_icon VARCHAR(30) NULL,
+  avatar_color CHAR(7) NULL,
+  theme VARCHAR(20) NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+);

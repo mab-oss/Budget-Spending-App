@@ -156,6 +156,44 @@ export function runSuite(openDatabase) {
     assert.equal((await call('GET', '/settings')).data.budgetCents, 20000);
   });
 
+  test('profile: avatar and theme', async () => {
+    const me = (await call('GET', '/me')).data;
+    assert.equal(me.avatarIcon, null);
+    assert.equal(me.theme, 'default');
+    const saved = await call('PUT', '/profile', { avatarIcon: 'rocket', avatarColor: '#7C3AED', theme: 'ocean' });
+    assert.equal(saved.data.avatarIcon, 'rocket');
+    assert.equal((await call('GET', '/me')).data.theme, 'ocean');
+    const login = await call('POST', '/auth/login', { email: 'test@example.com', password: 'password1' });
+    assert.equal(login.data.user.avatarColor, '#7C3AED');
+    token = login.data.token;
+    assert.equal((await call('PUT', '/profile', { avatarIcon: 'dragon', avatarColor: null, theme: 'ocean' })).status, 400);
+    assert.equal((await call('PUT', '/profile', { avatarIcon: null, avatarColor: '#000000', theme: 'ocean' })).status, 400);
+    assert.equal((await call('PUT', '/profile', { avatarIcon: null, avatarColor: null, theme: 'neon' })).status, 400);
+    const reset = await call('PUT', '/profile', { avatarIcon: null, avatarColor: null, theme: 'default' });
+    assert.equal(reset.data.avatarIcon, null);
+    assert.equal(reset.data.theme, 'default');
+  });
+
+  test('personal info: name, email and password', async () => {
+    const updated = await call('PUT', '/account', { fullName: 'New Name', email: 'New@Example.com' });
+    assert.equal(updated.data.fullName, 'New Name');
+    assert.equal(updated.data.email, 'new@example.com');
+    assert.equal((await call('PUT', '/account', { fullName: 'X', email: 'other@example.com' })).status, 409);
+    assert.equal((await call('PUT', '/account', { fullName: '', email: 'new@example.com' })).status, 400);
+
+    const other = (await call('POST', '/auth/login', { email: 'new@example.com', password: 'password1' })).data.token;
+    const wrong = await call('PUT', '/account/password', { currentPassword: 'nope', newPassword: 'password9' });
+    assert.equal(wrong.status, 400);
+    const weak = await call('PUT', '/account/password', { currentPassword: 'password1', newPassword: 'short' });
+    assert.equal(weak.status, 400);
+    const ok = await call('PUT', '/account/password', { currentPassword: 'password1', newPassword: 'password9' });
+    assert.equal(ok.status, 200);
+    assert.equal((await call('GET', '/me')).status, 200); // this device stays signed in
+    assert.equal((await call('GET', '/me', undefined, other)).status, 401); // other devices are signed out
+    assert.equal((await call('POST', '/auth/login', { email: 'new@example.com', password: 'password1' })).status, 401);
+    assert.equal((await call('POST', '/auth/login', { email: 'new@example.com', password: 'password9' })).status, 200);
+  });
+
   test('log out ends the session', async () => {
     assert.equal((await call('POST', '/auth/logout')).status, 200);
     assert.equal((await call('GET', '/me')).status, 401);

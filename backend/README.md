@@ -23,7 +23,10 @@ Add `?today=YYYY-MM-DD` to any request so "today" matches the user's device.
 | POST /api/auth/signup | fullName, email, password | Creates an account, returns token and user |
 | POST /api/auth/login | email, password | Returns token and user |
 | POST /api/auth/logout | | Ends the session |
-| GET /api/me | | Who is signed in |
+| GET /api/me | | Who is signed in, with their avatar and theme |
+| PUT /api/account | fullName, email | Changes the name and email |
+| PUT /api/account/password | currentPassword, newPassword | Changes the password and signs out other devices |
+| PUT /api/profile | avatarIcon, avatarColor, theme | Saves the avatar and color theme (null avatar values mean the default) |
 | GET, PUT /api/settings | periodType, budgetCents, currency, weekStartDay | Daily or weekly budget (null until set) |
 | DELETE /api/settings | | Deletes the budget, so setup starts over |
 | GET /api/spending | ?from= &to= (optional) | Spending by day |

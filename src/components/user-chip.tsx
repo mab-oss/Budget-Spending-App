@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Avatar } from '@/components/avatar';
 import { ThemedText } from '@/components/themed-text';
-import { Radius, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { AppUser } from '@/types';
 
@@ -11,11 +12,11 @@ export function UserChip({ user, onLogout }: { user: AppUser; onLogout: () => vo
 
   return (
     <View style={styles.wrap}>
-      <View style={[styles.avatar, { backgroundColor: user.color }]}>
-        <ThemedText type="smallBold" style={styles.avatarText}>
-          {user.initials}
-        </ThemedText>
-      </View>
+      <Avatar
+        initials={user.initials}
+        color={user.color}
+        icon={user.avatarIcon}
+      />
       <View style={styles.nameWrap}>
         <ThemedText type="smallBold">{user.name}</ThemedText>
         <ThemedText type="caption" themeColor="textSecondary">
@@ -38,16 +39,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    color: '#FFFFFF',
   },
   nameWrap: {
     gap: 0,
