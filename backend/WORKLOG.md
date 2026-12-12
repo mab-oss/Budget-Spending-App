@@ -1386,7 +1386,7 @@ Result:
 
 Pushed `monthly-summary`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
 
-### 39. Add a "Getting started" checklist to Home - code written, browser test still to do
+### 39. Added a "Getting started" checklist to Home - done
 
 ```powershell
 git switch -c getting-started
@@ -1437,13 +1437,60 @@ Result:
 
 - opencode (SubQ Savant 1.4 Free) built it in about 4 minutes. It reported no typecheck or lint errors and 203 of 203 tests passed.
 - Claude reviewed the code and found nothing to fix.
+- Browser test: a new test account showed "2 of 4 done" after logging $10 (under the $50 budget, so it was also the first win), then "3 of 4 done" after adding a bill.
+
+Pushed `getting-started`, merged it with **Create a merge commit**, then ran `git switch main` and `git pull`.
+
+### 40. Polish pass - code written, browser test still to do
+
+Small touches only: one "Done" button on the prize wheel, progress bars that fill smoothly, cards that fade in on Home, buttons that shrink a little when pressed, and no animations for people who turn on reduced motion. Claude will make the app icon and splash screen separately.
+
+```powershell
+git switch -c polish
+```
+
+Prompt for opencode (written by Claude):
+
+```
+Do a small polish pass. Do not change the layout, sizes, colors or text,
+except where listed below.
+Read src/components/prize-wheel.tsx, src/components/progress-bar.tsx,
+src/components/button.tsx, src/components/card.tsx
+and src/app/(app)/home.tsx first.
+
+1. Prize wheel: after a spin, show one "Done" button instead of both
+   "Done" and "Close". Before a spin, keep "Spin now" and "Spin later".
+2. ProgressBar: animate the fill from its old width to its new width
+   over 400ms with an ease-out curve, using React Native's Animated API.
+   The first time it shows, animate from 0.
+3. Home: fade the cards in when the page first loads, from opacity 0 to 1
+   over 250ms, each card 40ms after the one before it. Only on the first
+   load, not every time the data changes.
+4. Button: while pressed, scale to 0.98, and return to 1 when released.
+   Keep the current opacity change.
+5. If the user has reduced motion turned on (AccessibilityInfo
+   .isReduceMotionEnabled), skip all of these animations and show the
+   final state right away. Put this check in one small hook in
+   src/hooks/use-reduce-motion.ts and use it everywhere.
+6. Do not install any new packages. Keep the animations on the native
+   driver where React Native allows it.
+
+Do not change the backend folder, README.md or any other feature.
+Do not read or print backend/.env. Do not commit.
+When done, run npm run typecheck, npm run lint and npm test,
+and show me the real results.
+```
+
+Result:
+
+- opencode (SubQ Savant 1.4 Free) did the polish pass in about 7 minutes. It reported no typecheck or lint errors and 203 of 203 tests passed.
+- Claude reviewed the code and found nothing to fix.
 
 ## Ideas for later
 
 My ideas, not started yet:
 
-- First-time tips for new accounts (in progress, step 39)
-- Polish pass: animations, app icon and splash screen, friendly empty screens, bigger money numbers
+- Polish pass (in progress, step 40)
 - Run the app on my phone
 - Category limits, for example $100 a week on restaurants
 - Payday countdown

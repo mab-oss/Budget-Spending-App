@@ -1,6 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   Platform,
   Pressable,
   StyleSheet,
@@ -11,6 +14,7 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { Radius, Spacing } from '@/constants/theme';
+import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useTheme } from '@/hooks/use-theme';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -28,6 +32,8 @@ interface ButtonProps {
 const webCursor =
   Platform.OS === 'web' ? ({ cursor: 'pointer' } as unknown as ViewStyle) : undefined;
 
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
 export function Button({
   title,
   onPress,
@@ -38,6 +44,9 @@ export function Button({
   style,
 }: ButtonProps) {
   const theme = useTheme();
+  const reduceMotion = useReduceMotion();
+  const [pressed, setPressed] = useState(false);
+  const [scale] = useState(() => new Animated.Value(1));
   const palette = {
     primary: { bg: theme.primary, fg: theme.primaryText, border: theme.primary },
     secondary: { bg: theme.backgroundSelected, fg: theme.text, border: theme.border },
@@ -46,18 +55,40 @@ export function Button({
   }[variant];
   const isDisabled = disabled || loading;
 
+  const animateScale = (toValue: number) => {
+    if (reduceMotion !== false) {
+      scale.setValue(toValue);
+      return;
+    }
+    Animated.timing(scale, {
+      toValue,
+      duration: 120,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start();
+  };
+
   return (
-    <Pressable
+    <AnimatedPressable
       accessibilityRole="button"
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       disabled={isDisabled}
       onPress={onPress}
-      style={({ pressed }) => [
+      onPressIn={() => {
+        setPressed(true);
+        animateScale(0.98);
+      }}
+      onPressOut={() => {
+        setPressed(false);
+        animateScale(1);
+      }}
+      style={[
         styles.base,
         {
           backgroundColor: palette.bg,
           borderColor: palette.border,
           opacity: isDisabled ? 0.55 : pressed ? 0.85 : 1,
+          transform: [{ scale }],
         },
         webCursor,
         style,
@@ -72,7 +103,7 @@ export function Button({
           </ThemedText>
         </View>
       )}
-    </Pressable>
+    </AnimatedPressable>
   );
 }
 

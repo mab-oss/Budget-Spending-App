@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AffordCard } from '@/components/afford-card';
 import { BillsDueCard } from '@/components/bills-due-card';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
+import { Card, CardFadeProvider } from '@/components/card';
 import { GettingStartedCard } from '@/components/getting-started-card';
 import { LoadError } from '@/components/load-error';
 import { OverBudgetAlert } from '@/components/over-budget-alert';
@@ -139,320 +139,322 @@ export default function HomeScreen() {
         : 'days';
 
   return (
-    <Page>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <ThemedText type="label" themeColor="textSecondary">
-            Your quest
-          </ThemedText>
-          <ThemedText type="heading">
-            {todayEntry ? "Spending logged today" : 'Ready to log today?'}
-          </ThemedText>
-        </View>
-        <View style={[styles.streakPill, { backgroundColor: theme.warningSoft }]}>
-          <Ionicons name="flame" size={16} color={theme.warning} />
-          <ThemedText type="smallBold" style={{ color: theme.warning }}>
-            {loggingStreak.current}
-          </ThemedText>
-        </View>
-      </View>
-
-      {banner ? (
-        <View
-          style={[
-            styles.banner,
-            { backgroundColor: theme.successSoft, borderColor: theme.success },
-          ]}>
-          <Ionicons name="megaphone" size={16} color={theme.success} />
-          <ThemedText type="small" style={styles.grow}>
-            {banner}
-          </ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Dismiss message"
-            onPress={clearNotice}
-            hitSlop={8}
-            style={({ pressed }) => [webCursor, { opacity: pressed ? 0.6 : 1 }]}>
-            <Ionicons name="close" size={16} color={theme.textSecondary} />
-          </Pressable>
-        </View>
-      ) : null}
-
-      <Card style={styles.cardStack}>
-        <View style={styles.rowBetween}>
-          <View style={styles.grow}>
-            <ThemedText type="caption" themeColor="textSecondary">
-              Spent today
+    <CardFadeProvider>
+      <Page>
+        <View style={styles.header}>
+          <View style={styles.headerText}>
+            <ThemedText type="label" themeColor="textSecondary">
+              Your quest
             </ThemedText>
-            <View style={styles.amountRow}>
-              <ThemedText type="hero">{formatMoney(todayTotalCents, currency)}</ThemedText>
-            </View>
+            <ThemedText type="heading">
+              {todayEntry ? "Spending logged today" : 'Ready to log today?'}
+            </ThemedText>
           </View>
-          <StatusBadge status={periodStatus} />
+          <View style={[styles.streakPill, { backgroundColor: theme.warningSoft }]}>
+            <Ionicons name="flame" size={16} color={theme.warning} />
+            <ThemedText type="smallBold" style={{ color: theme.warning }}>
+              {loggingStreak.current}
+            </ThemedText>
+          </View>
         </View>
 
-        <View style={styles.rowBetween}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {formatPeriodLabel(currentPeriod, settings.periodType)}
-          </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {formatMoney(periodSpentCents, currency)} of {formatMoney(budget, currency)}
-          </ThemedText>
-        </View>
-
-        <ProgressBar
-          value={periodProgress}
-          tone={periodOver ? 'danger' : 'success'}
-          height={12}
-        />
-
-        <View style={styles.rowBetween}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {periodOver ? 'Over budget' : 'Remaining'}
-          </ThemedText>
-          <ThemedText
-            type="smallBold"
-            style={{ color: periodOver ? theme.danger : theme.success }}>
-            {formatMoney(Math.abs(remaining), currency)}
-          </ThemedText>
-        </View>
-
-        {todayCategories.length > 0 ? (
-          <View style={styles.chipWrap}>
-            {todayCategories.map((category) => (
-              <View
-                key={category.id}
-                style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
-                <Ionicons name={category.icon} size={12} color={theme.primary} />
-                <ThemedText type="caption">{category.label}</ThemedText>
-                <ThemedText type="caption" themeColor="textSecondary">
-                  {formatMoney(todayEntry?.amounts[category.id] ?? 0, currency)}
-                </ThemedText>
-              </View>
-            ))}
+        {banner ? (
+          <View
+            style={[
+              styles.banner,
+              { backgroundColor: theme.successSoft, borderColor: theme.success },
+            ]}>
+            <Ionicons name="megaphone" size={16} color={theme.success} />
+            <ThemedText type="small" style={styles.grow}>
+              {banner}
+            </ThemedText>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Dismiss message"
+              onPress={clearNotice}
+              hitSlop={8}
+              style={({ pressed }) => [webCursor, { opacity: pressed ? 0.6 : 1 }]}>
+              <Ionicons name="close" size={16} color={theme.textSecondary} />
+            </Pressable>
           </View>
         ) : null}
 
-        <Button
-          title={todayEntry ? "Edit today's entry" : 'Log spending'}
-          icon={todayEntry ? 'create-outline' : 'add'}
-          onPress={() => router.push('/checkin')}
-        />
-      </Card>
-
-      <GettingStartedCard />
-
-      <BillsDueCard />
-
-      <AffordCard />
-
-      <SavingsReminderCard />
-
-      {quest.spinsAvailable > 0 ? (
-        <Card tone="warning" style={styles.cardStack}>
-          <View style={styles.rewardHeader}>
-            <View style={[styles.rewardIcon, { backgroundColor: theme.warningSoft }]}>
-              <Ionicons name="gift" size={18} color={theme.warning} />
-            </View>
+        <Card style={styles.cardStack}>
+          <View style={styles.rowBetween}>
             <View style={styles.grow}>
-              <ThemedText type="smallBold">
-                You have {quest.spinsAvailable} prize{' '}
-                {quest.spinsAvailable === 1 ? 'spin' : 'spins'}!
-              </ThemedText>
               <ThemedText type="caption" themeColor="textSecondary">
-                Earned every 3 consecutive logging days.
+                Spent today
               </ThemedText>
+              <View style={styles.amountRow}>
+                <ThemedText type="hero">{formatMoney(todayTotalCents, currency)}</ThemedText>
+              </View>
             </View>
+            <StatusBadge status={periodStatus} />
           </View>
-          <Button
-            title="Spin the prize wheel"
-            icon="gift-outline"
-            onPress={openWheel}
+
+          <View style={styles.rowBetween}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {formatPeriodLabel(currentPeriod, settings.periodType)}
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {formatMoney(periodSpentCents, currency)} of {formatMoney(budget, currency)}
+            </ThemedText>
+          </View>
+
+          <ProgressBar
+            value={periodProgress}
+            tone={periodOver ? 'danger' : 'success'}
+            height={12}
           />
-        </Card>
-      ) : null}
 
-      <View style={styles.statGrid}>
-        <Card style={styles.statCard}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Logging streak
-          </ThemedText>
-          <ThemedText type="subtitle" style={{ color: theme.warning }}>
-            {loggingStreak.current}
-          </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {loggingUnit}
-          </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Best: {loggingStreak.best}
-          </ThemedText>
-        </Card>
-        <Card style={styles.statCard}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Win streak
-          </ThemedText>
-          <ThemedText type="subtitle" style={{ color: theme.primary }}>
-            {streak.current}
-          </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {winUnit}
-          </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Best: {streak.best}
-          </ThemedText>
-        </Card>
-      </View>
-
-      {almostThere && almostThere.winsNeeded >= 1 && almostThere.winsNeeded <= 2 ? (
-        <Card tone="warning" style={styles.almostCard}>
-          <View style={styles.rewardHeader}>
-            <View style={[styles.rewardIcon, { backgroundColor: theme.warningSoft }]}>
-              <Ionicons
-                name={almostThere.reward.icon as keyof typeof Ionicons.glyphMap}
-                size={18}
-                color={theme.warning}
-              />
-            </View>
-            <View style={styles.grow}>
-              <ThemedText type="smallBold" style={{ color: theme.warning }}>
-                Almost there!
-              </ThemedText>
-              <ThemedText type="caption" themeColor="textSecondary">
-                {almostThere.winsNeeded} more winning {almostThereUnit}{' '}
-                {almostThere.winsNeeded === 1 ? 'unlocks' : 'unlock'}{' '}
-                {almostThere.reward.title}.
-              </ThemedText>
-            </View>
+          <View style={styles.rowBetween}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {periodOver ? 'Over budget' : 'Remaining'}
+            </ThemedText>
+            <ThemedText
+              type="smallBold"
+              style={{ color: periodOver ? theme.danger : theme.success }}>
+              {formatMoney(Math.abs(remaining), currency)}
+            </ThemedText>
           </View>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push('/rewards')}
-            style={({ pressed }) => [
-              styles.almostLink,
-              webCursor,
-              { opacity: pressed ? 0.7 : 1 },
-            ]}>
-            <ThemedText type="smallBold" style={{ color: theme.primary }}>
-              View badges
-            </ThemedText>
-            <Ionicons name="chevron-forward" size={14} color={theme.primary} />
-          </Pressable>
-        </Card>
-      ) : null}
 
-      <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
-        {daysToSpin === 0
-          ? 'Spin milestone reached — check your prize wheel!'
-          : `Log ${daysToSpin} more ${daysToSpin === 1 ? 'day' : 'days'} for your next spin.`}
-      </ThemedText>
-
-      <Card style={styles.cardStack}>
-        <View style={styles.rowBetween}>
-          <ThemedText type="caption" themeColor="textSecondary">
-            Points balance
-          </ThemedText>
-          <ThemedText type="caption" themeColor="textSecondary">
-            {quest.spinsAvailable} spin{quest.spinsAvailable === 1 ? '' : 's'} available
-          </ThemedText>
-        </View>
-        <View style={styles.amountRow}>
-          <ThemedText type="subtitle" style={{ color: theme.primary }}>
-            {quest.points}
-          </ThemedText>
-          <ThemedText type="small" themeColor="textSecondary">
-            points
-          </ThemedText>
-        </View>
-        <ThemedText type="caption" themeColor="textSecondary">
-          Progress toward {FIRST_REWARD.title} ({FIRST_REWARD.costPoints} points)
-        </ThemedText>
-        <ProgressBar
-          value={nextRewardProgress}
-          tone={quest.points >= FIRST_REWARD.costPoints ? 'success' : 'primary'}
-          height={8}
-        />
-        <Button
-          title="View rewards"
-          variant="secondary"
-          icon="gift-outline"
-          onPress={() => router.push('/rewards')}
-        />
-      </Card>
-
-      <View style={styles.historySection}>
-        <View style={styles.rowBetween}>
-          <ThemedText type="smallBold">Recent spending</ThemedText>
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => router.push('/history')}
-            style={({ pressed }) => [webCursor, { opacity: pressed ? 0.7 : 1 }]}>
-            <ThemedText type="smallBold" style={{ color: theme.primary }}>
-              View all
-            </ThemedText>
-          </Pressable>
-        </View>
-
-        {recentEntries.length === 0 ? (
-          <Card style={styles.empty}>
-            <Ionicons name="receipt-outline" size={32} color={theme.textSecondary} />
-            <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
-              No spending logged yet. Your dated history will show up here.
-            </ThemedText>
-          </Card>
-        ) : (
-          <View style={styles.list}>
-            {recentEntries.map((entry) => (
-              <Card key={entry.id} style={styles.entryRow}>
-                <View style={styles.grow}>
-                  <ThemedText type="smallBold">{formatDayLabel(entry.dateKey)}</ThemedText>
+          {todayCategories.length > 0 ? (
+            <View style={styles.chipWrap}>
+              {todayCategories.map((category) => (
+                <View
+                  key={category.id}
+                  style={[styles.chip, { backgroundColor: theme.backgroundSelected }]}>
+                  <Ionicons name={category.icon} size={12} color={theme.primary} />
+                  <ThemedText type="caption">{category.label}</ThemedText>
                   <ThemedText type="caption" themeColor="textSecondary">
-                    {Object.values(entry.amounts).filter((value) => (value ?? 0) > 0).length}{' '}
-                    categor
-                    {Object.values(entry.amounts).filter((value) => (value ?? 0) > 0).length === 1
-                      ? 'y'
-                      : 'ies'}
+                    {formatMoney(todayEntry?.amounts[category.id] ?? 0, currency)}
                   </ThemedText>
                 </View>
+              ))}
+            </View>
+          ) : null}
+
+          <Button
+            title={todayEntry ? "Edit today's entry" : 'Log spending'}
+            icon={todayEntry ? 'create-outline' : 'add'}
+            onPress={() => router.push('/checkin')}
+          />
+        </Card>
+
+        <GettingStartedCard />
+
+        <BillsDueCard />
+
+        <AffordCard />
+
+        <SavingsReminderCard />
+
+        {quest.spinsAvailable > 0 ? (
+          <Card tone="warning" style={styles.cardStack}>
+            <View style={styles.rewardHeader}>
+              <View style={[styles.rewardIcon, { backgroundColor: theme.warningSoft }]}>
+                <Ionicons name="gift" size={18} color={theme.warning} />
+              </View>
+              <View style={styles.grow}>
                 <ThemedText type="smallBold">
-                  {formatMoney(entry.totalCents, currency)}
+                  You have {quest.spinsAvailable} prize{' '}
+                  {quest.spinsAvailable === 1 ? 'spin' : 'spins'}!
                 </ThemedText>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Edit entry for ${formatDayLabel(entry.dateKey)}`}
-                  onPress={() =>
-                    router.push({ pathname: '/checkin', params: { date: entry.dateKey } })
-                  }
-                  style={({ pressed }) => [
-                    styles.editButton,
-                    { borderColor: theme.border },
-                    webCursor,
-                    { opacity: pressed ? 0.7 : 1 },
-                  ]}>
-                  <Ionicons name="create-outline" size={14} color={theme.primary} />
-                  <ThemedText type="caption" style={{ color: theme.primary }}>
-                    Edit
-                  </ThemedText>
-                </Pressable>
-              </Card>
-            ))}
+                <ThemedText type="caption" themeColor="textSecondary">
+                  Earned every 3 consecutive logging days.
+                </ThemedText>
+              </View>
+            </View>
+            <Button
+              title="Spin the prize wheel"
+              icon="gift-outline"
+              onPress={openWheel}
+            />
+          </Card>
+        ) : null}
+
+        <View style={styles.statGrid}>
+          <Card style={styles.statCard}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Logging streak
+            </ThemedText>
+            <ThemedText type="subtitle" style={{ color: theme.warning }}>
+              {loggingStreak.current}
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {loggingUnit}
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Best: {loggingStreak.best}
+            </ThemedText>
+          </Card>
+          <Card style={styles.statCard}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Win streak
+            </ThemedText>
+            <ThemedText type="subtitle" style={{ color: theme.primary }}>
+              {streak.current}
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {winUnit}
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Best: {streak.best}
+            </ThemedText>
+          </Card>
+        </View>
+
+        {almostThere && almostThere.winsNeeded >= 1 && almostThere.winsNeeded <= 2 ? (
+          <Card tone="warning" style={styles.almostCard}>
+            <View style={styles.rewardHeader}>
+              <View style={[styles.rewardIcon, { backgroundColor: theme.warningSoft }]}>
+                <Ionicons
+                  name={almostThere.reward.icon as keyof typeof Ionicons.glyphMap}
+                  size={18}
+                  color={theme.warning}
+                />
+              </View>
+              <View style={styles.grow}>
+                <ThemedText type="smallBold" style={{ color: theme.warning }}>
+                  Almost there!
+                </ThemedText>
+                <ThemedText type="caption" themeColor="textSecondary">
+                  {almostThere.winsNeeded} more winning {almostThereUnit}{' '}
+                  {almostThere.winsNeeded === 1 ? 'unlocks' : 'unlock'}{' '}
+                  {almostThere.reward.title}.
+                </ThemedText>
+              </View>
+            </View>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => router.push('/rewards')}
+              style={({ pressed }) => [
+                styles.almostLink,
+                webCursor,
+                { opacity: pressed ? 0.7 : 1 },
+              ]}>
+              <ThemedText type="smallBold" style={{ color: theme.primary }}>
+                View badges
+              </ThemedText>
+              <Ionicons name="chevron-forward" size={14} color={theme.primary} />
+            </Pressable>
+          </Card>
+        ) : null}
+
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
+          {daysToSpin === 0
+            ? 'Spin milestone reached — check your prize wheel!'
+            : `Log ${daysToSpin} more ${daysToSpin === 1 ? 'day' : 'days'} for your next spin.`}
+        </ThemedText>
+
+        <Card style={styles.cardStack}>
+          <View style={styles.rowBetween}>
+            <ThemedText type="caption" themeColor="textSecondary">
+              Points balance
+            </ThemedText>
+            <ThemedText type="caption" themeColor="textSecondary">
+              {quest.spinsAvailable} spin{quest.spinsAvailable === 1 ? '' : 's'} available
+            </ThemedText>
           </View>
-        )}
-      </View>
+          <View style={styles.amountRow}>
+            <ThemedText type="subtitle" style={{ color: theme.primary }}>
+              {quest.points}
+            </ThemedText>
+            <ThemedText type="small" themeColor="textSecondary">
+              points
+            </ThemedText>
+          </View>
+          <ThemedText type="caption" themeColor="textSecondary">
+            Progress toward {FIRST_REWARD.title} ({FIRST_REWARD.costPoints} points)
+          </ThemedText>
+          <ProgressBar
+            value={nextRewardProgress}
+            tone={quest.points >= FIRST_REWARD.costPoints ? 'success' : 'primary'}
+            height={8}
+          />
+          <Button
+            title="View rewards"
+            variant="secondary"
+            icon="gift-outline"
+            onPress={() => router.push('/rewards')}
+          />
+        </Card>
 
-      <OverBudgetAlert
-        visible={warningOpen}
-        message={overBudgetMessage}
-        onDismiss={dismissWarning}
-        onEdit={editToday}
-      />
+        <View style={styles.historySection}>
+          <View style={styles.rowBetween}>
+            <ThemedText type="smallBold">Recent spending</ThemedText>
+            <Pressable
+              accessibilityRole="link"
+              onPress={() => router.push('/history')}
+              style={({ pressed }) => [webCursor, { opacity: pressed ? 0.7 : 1 }]}>
+              <ThemedText type="smallBold" style={{ color: theme.primary }}>
+                View all
+              </ThemedText>
+            </Pressable>
+          </View>
 
-      <PrizeWheel
-        visible={wheelOpen}
-        spins={quest.spinsAvailable}
-        onSpin={spinWheel}
-        onClose={closeWheel}
-      />
-    </Page>
+          {recentEntries.length === 0 ? (
+            <Card style={styles.empty}>
+              <Ionicons name="receipt-outline" size={32} color={theme.textSecondary} />
+              <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
+                No spending logged yet. Your dated history will show up here.
+              </ThemedText>
+            </Card>
+          ) : (
+            <View style={styles.list}>
+              {recentEntries.map((entry) => (
+                <Card key={entry.id} style={styles.entryRow}>
+                  <View style={styles.grow}>
+                    <ThemedText type="smallBold">{formatDayLabel(entry.dateKey)}</ThemedText>
+                    <ThemedText type="caption" themeColor="textSecondary">
+                      {Object.values(entry.amounts).filter((value) => (value ?? 0) > 0).length}{' '}
+                      categor
+                      {Object.values(entry.amounts).filter((value) => (value ?? 0) > 0).length === 1
+                        ? 'y'
+                        : 'ies'}
+                    </ThemedText>
+                  </View>
+                  <ThemedText type="smallBold">
+                    {formatMoney(entry.totalCents, currency)}
+                  </ThemedText>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit entry for ${formatDayLabel(entry.dateKey)}`}
+                    onPress={() =>
+                      router.push({ pathname: '/checkin', params: { date: entry.dateKey } })
+                    }
+                    style={({ pressed }) => [
+                      styles.editButton,
+                      { borderColor: theme.border },
+                      webCursor,
+                      { opacity: pressed ? 0.7 : 1 },
+                    ]}>
+                    <Ionicons name="create-outline" size={14} color={theme.primary} />
+                    <ThemedText type="caption" style={{ color: theme.primary }}>
+                      Edit
+                    </ThemedText>
+                  </Pressable>
+                </Card>
+              ))}
+            </View>
+          )}
+        </View>
+
+        <OverBudgetAlert
+          visible={warningOpen}
+          message={overBudgetMessage}
+          onDismiss={dismissWarning}
+          onEdit={editToday}
+        />
+
+        <PrizeWheel
+          visible={wheelOpen}
+          spins={quest.spinsAvailable}
+          onSpin={spinWheel}
+          onClose={closeWheel}
+        />
+      </Page>
+    </CardFadeProvider>
   );
 }
 
