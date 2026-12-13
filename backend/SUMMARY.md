@@ -41,7 +41,8 @@ For what each piece of code does, see [CODE-GUIDE.md](CODE-GUIDE.md).
 | 22 | Splash screen | #16 |
 | 23 | Payday countdown | #17 |
 | 24 | Category limits | #18 |
-| 25 | Cleanup: no repeated info, smaller cards, category colors, Settings tabs | in progress |
+| 25 | Cleanup: no repeated info, smaller cards, category colors, Settings tabs | #19 |
+| 26 | UI polish: highlighted tabs, tab icons, cards that stand out | in progress |
 
 ## Backend in numbers
 
