@@ -1,10 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/card';
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { goalsWithPlans, planMessage } from '@/lib/savings';
 import { fetchSavings, type SavingsGoal } from '@/lib/savings-api';
@@ -62,15 +63,26 @@ export function SavingsReminderCard() {
   }
 
   return (
-    <Card style={styles.card}>
+    // A green edge and icon make the reminder easy to spot without making it bigger.
+    <Card style={[styles.card, { borderLeftWidth: 4, borderLeftColor: theme.success }]}>
       <View style={styles.headerRow}>
-        <ThemedText type="smallBold">Savings reminder</ThemedText>
+        <View style={styles.titleRow}>
+          <View style={[styles.icon, { backgroundColor: theme.successSoft }]}>
+            <Ionicons name="leaf" size={14} color={theme.success} />
+          </View>
+          <ThemedText type="smallBold">Savings reminder</ThemedText>
+        </View>
         <Pressable
           accessibilityRole="link"
           accessibilityLabel="View savings"
           onPress={() => router.push('/savings')}
-          style={({ pressed }) => [webCursor, { opacity: pressed ? 0.7 : 1 }]}>
-          <ThemedText type="smallBold" style={{ color: theme.primary }}>
+          style={({ pressed }) => [
+            styles.link,
+            { backgroundColor: theme.primary },
+            webCursor,
+            { opacity: pressed ? 0.7 : 1 },
+          ]}>
+          <ThemedText type="caption" style={{ color: theme.primaryText, fontWeight: '700' }}>
             View savings
           </ThemedText>
         </Pressable>
@@ -97,5 +109,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: Spacing.two,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    flexShrink: 1,
+  },
+  icon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  link: {
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+    borderRadius: Radius.sm,
   },
 });

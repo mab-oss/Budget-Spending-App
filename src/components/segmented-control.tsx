@@ -1,3 +1,5 @@
+import { Ionicons } from '@expo/vector-icons';
+import type { ComponentProps } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
@@ -7,6 +9,7 @@ import { useTheme } from '@/hooks/use-theme';
 interface Option<T extends string> {
   label: string;
   value: T;
+  icon?: ComponentProps<typeof Ionicons>['name'];
 }
 
 const webCursor =
@@ -27,6 +30,7 @@ export function SegmentedControl<T extends string>({
     <View style={[styles.wrap, { backgroundColor: theme.backgroundSelected }]}>
       {options.map((option) => {
         const active = option.value === value;
+        const color = active ? theme.primaryText : theme.textSecondary;
         return (
           <Pressable
             key={option.value}
@@ -35,10 +39,15 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(option.value)}
             style={[
               styles.item,
-              { backgroundColor: active ? theme.backgroundElement : 'transparent' },
+              { backgroundColor: active ? theme.primary : 'transparent' },
               webCursor,
             ]}>
-            <ThemedText type="smallBold" themeColor={active ? 'text' : 'textSecondary'}>
+            {option.icon ? <Ionicons name={option.icon} size={16} color={color} /> : null}
+            <ThemedText
+              type="smallBold"
+              themeColor={active ? 'primaryText' : 'textSecondary'}
+              numberOfLines={1}
+              style={styles.label}>
               {option.label}
             </ThemedText>
           </Pressable>
@@ -57,9 +66,14 @@ const styles = StyleSheet.create({
   },
   item: {
     flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
+    gap: Spacing.one,
     paddingVertical: Spacing.two,
     borderRadius: Radius.sm,
+  },
+  label: {
+    flexShrink: 1,
   },
 });

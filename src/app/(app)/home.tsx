@@ -383,7 +383,7 @@ export default function HomeScreen() {
           />
           <Button
             title="View rewards"
-            variant="secondary"
+            variant="primary"
             icon="gift-outline"
             onPress={() => router.push('/rewards')}
           />

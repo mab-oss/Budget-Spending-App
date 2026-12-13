@@ -1700,6 +1700,37 @@ git commit -m "Clean up the app: no repeats, smaller cards, category colors, Mon
 git push -u origin cleanup
 ```
 
+Pushed `cleanup`, merged pull request #19, then ran `git switch main` and `git pull` (main is at fb549c8). `git switch -c polish` failed because a branch named `polish` already exists from step 40, so this one is called `ui-polish`.
+
+### 48. UI polish: highlighted tabs, tab icons, cards that stand out - in progress
+
+My ideas after the cleanup:
+
+1. The selected tab was darker than the others, so it looked switched off. The selected tab gets the app's blue with white text, everywhere tabs are used.
+2. Small icons on the Settings Money tabs: wallet (Budget), calendar (Payday), gauge (Limits).
+3. Cards blended into the background. Claude lifted the card, selected and border colors of every dark background theme in `src/constants/theme.ts`. The page background stays dark, so it's still easy on the eyes. Light mode was already fine.
+
+```powershell
+git switch -c ui-polish
+```
+
+opencode did numbers 1 and 2 in `src/components/segmented-control.tsx` and `src/app/(app)/settings.tsx`. Typecheck, lint and 217 of 217 tests pass (including the new theme colors).
+
+Checked on my phone (Sunset background): the selected tab is blue, and the cards stand out from the background.
+
+My next two ideas, done by Claude:
+
+- Home: "View rewards" is now a highlighted blue button (`variant="primary"` in `src/app/(app)/home.tsx`).
+- Home: the savings reminder has a thin green edge on the left, a small green leaf icon, and "View savings" as a small green button (`src/components/savings-reminder-card.tsx`). Same size as before. Typecheck and lint pass.
+- Checked on my phone: Money tabs show the blue selected tab with wallet, calendar and gauge icons. View rewards is a blue button. My change: "View savings" should be blue too, like the other buttons, so Claude changed it from green to blue. The green edge and leaf stay.
+- `npm test` after the blue View savings change: 217 of 217 pass. Typecheck passes too.
+
+```powershell
+git add .
+git commit -m "UI polish: highlighted tabs, tab icons, cards that stand out, clearer Home buttons"
+git push -u origin ui-polish
+```
+
 ## Ideas for later
 
 Decided to leave out (December 12): export to a spreadsheet and scanning bar codes. The app has what it needs.

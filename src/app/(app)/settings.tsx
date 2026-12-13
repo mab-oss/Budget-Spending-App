@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { type ComponentProps, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
@@ -71,10 +71,14 @@ const LIMIT_PERIOD_OPTIONS: { label: string; value: LimitPeriod }[] = [
 
 type MoneyTab = 'budget' | 'payday' | 'limits';
 
-const MONEY_TABS: { label: string; value: MoneyTab }[] = [
-  { label: 'Budget', value: 'budget' },
-  { label: 'Payday', value: 'payday' },
-  { label: 'Limits', value: 'limits' },
+const MONEY_TABS: {
+  label: string;
+  value: MoneyTab;
+  icon: ComponentProps<typeof Ionicons>['name'];
+}[] = [
+  { label: 'Budget', value: 'budget', icon: 'wallet-outline' },
+  { label: 'Payday', value: 'payday', icon: 'calendar-outline' },
+  { label: 'Limits', value: 'limits', icon: 'speedometer-outline' },
 ];
 
 const webCursor =
