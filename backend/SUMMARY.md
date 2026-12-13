@@ -42,7 +42,7 @@ For what each piece of code does, see [CODE-GUIDE.md](CODE-GUIDE.md).
 | 23 | Payday countdown | #17 |
 | 24 | Category limits | #18 |
 | 25 | Cleanup: no repeated info, smaller cards, category colors, Settings tabs | #19 |
-| 26 | UI polish: highlighted tabs, tab icons, cards that stand out | in progress |
+| 26 | UI polish: highlighted tabs, tab icons, cards that stand out | #20 |
 
 ## Backend in numbers
 

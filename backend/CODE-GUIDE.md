@@ -149,6 +149,18 @@ Every other table has a `user_id` that links back to `users`.
 | `src/lib/rewards-api.ts` | Points, spins, rewards and reward history requests |
 | `src/lib/payday-api.ts` | Payday requests |
 | `src/components/payday-card.tsx` | The payday countdown on Home |
+| `src/lib/limits-api.ts` | Category limit requests |
+| `src/components/limits-card.tsx` | The category limits on Home |
+
+## Files that control the look
+
+| File | What it does |
+|---|---|
+| `src/constants/theme.ts` | All colors, including the four dark backgrounds (Default, Ocean, Forest, Sunset) |
+| `src/constants/categories.ts` | Each spending category's name, icon and color |
+| `src/components/category-icon.tsx` | The white category icon in a colored circle |
+| `src/components/segmented-control.tsx` | Every tab bar. The selected tab is blue, and tabs can have icons |
+| `src/components/savings-reminder-card.tsx` | The savings reminder on Home, with its green edge |
 
 ## Files that make the app work on a phone
 

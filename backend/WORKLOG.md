@@ -1702,7 +1702,7 @@ git push -u origin cleanup
 
 Pushed `cleanup`, merged pull request #19, then ran `git switch main` and `git pull` (main is at fb549c8). `git switch -c polish` failed because a branch named `polish` already exists from step 40, so this one is called `ui-polish`.
 
-### 48. UI polish: highlighted tabs, tab icons, cards that stand out - in progress
+### 48. UI polish: highlighted tabs, tab icons, cards that stand out - done
 
 My ideas after the cleanup:
 
@@ -1730,6 +1730,8 @@ git add .
 git commit -m "UI polish: highlighted tabs, tab icons, cards that stand out, clearer Home buttons"
 git push -u origin ui-polish
 ```
+
+Pushed `ui-polish`, merged pull request #20, then ran `git switch main` and `git pull` (main is at df86a74).
 
 ## Ideas for later
 
