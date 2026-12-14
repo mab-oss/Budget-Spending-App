@@ -16,7 +16,26 @@ export function apiBaseUrl(hostUri: string | null | undefined, os: string): stri
   return 'http://localhost:3000/api';
 }
 
-export const API_BASE_URL = apiBaseUrl(Constants.expoConfig?.hostUri, Platform.OS);
+/**
+ * The online backend, if there is one:
+ * - EXPO_PUBLIC_API_URL in the main folder's .env (used by Expo Go on any phone)
+ * - or, for the web app opened from the online link, the same address it came from
+ */
+function onlineBaseUrl(): string | null {
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const { hostname, origin } = window.location;
+    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      return `${origin}/api`;
+    }
+  }
+  return null;
+}
+
+export const API_BASE_URL =
+  onlineBaseUrl() ?? apiBaseUrl(Constants.expoConfig?.hostUri, Platform.OS);
 
 export class ApiError extends Error {
   status: number;

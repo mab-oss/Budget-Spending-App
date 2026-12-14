@@ -152,6 +152,18 @@ Every other table has a `user_id` that links back to `users`.
 | `src/lib/limits-api.ts` | Category limit requests |
 | `src/components/limits-card.tsx` | The category limits on Home |
 
+## Files that put the app online
+
+| File | What it does |
+|---|---|
+| `backend/src/app.js` (`serveWeb`) | Hands out the built web app from `backend/public`; `/api` still goes to the backend |
+| `backend/src/server.js`, `backend/src/setup-db.js` | Read `.env` only if it exists, so they also work on Railway |
+| `backend/package.json` (`npm start`) | Sets up the tables, then starts the backend |
+| `backend/railway.json` | Tells Railway to run `npm start` |
+| `scripts/fix-web-assets.mjs` | Moves the icon fonts out of a `node_modules` folder, which Railway skips |
+| `.env` (main folder) | `EXPO_PUBLIC_API_URL`, the online backend address for Expo Go |
+| `src/lib/api.ts` (`onlineBaseUrl`) | Uses the online backend when it is set or when opened from the online link |
+
 ## Files that control the look
 
 | File | What it does |
