@@ -6,7 +6,7 @@
   "engines": { "node": ">=20.19" },
   "scripts": {
     "db:setup": "node --env-file=.env src/setup-db.js",
-    "start": "node --env-file=.env src/server.js",
+    "start": "node src/setup-db.js && node src/server.js",
     "test": "node --test test/api.test.js",
     "test:mysql": "node --env-file=.env test/run-mysql.js"
   },

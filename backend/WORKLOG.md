@@ -1733,6 +1733,71 @@ git push -u origin ui-polish
 
 Pushed `ui-polish`, merged pull request #20, then ran `git switch main` and `git pull` (main is at df86a74).
 
+## December 14, 2026
+
+### 49. Put the app online - done
+
+Problem: my group couldn't sign up from their own devices. The backend and MySQL only ran on my laptop, so the app only worked on my laptop and on phones on my home Wi-Fi. `exp://192.168.1.160:8081` only works on my Wi-Fi, and `http://localhost:8081` only works on my laptop. Testers should be able to scan a QR code or open a link and sign up, with no MySQL or VS Code.
+
+Plan: the backend and MySQL go on Railway (free plan). The backend also hands out the web version of the app, so there is one link for everything.
+
+Code changes (Claude):
+
+- `backend/src/app.js`: `serveWeb` hands out the built web app from `backend/public`. Anything under `/api` still goes to the backend.
+- `backend/src/server.js`: uses `backend/public` if it exists.
+- `backend/package.json`: `npm start` now sets up the tables, then starts the backend. `server.js` and `setup-db.js` read `.env` only if it exists, so the same command works on my laptop and on Railway (which uses the service's Variables).
+- `backend/railway.json`: tells Railway to run `npm start`.
+
+Results so far:
+
+- Railway: MySQL added, the backend service (zippy-gentleness) got the database Variables, and `railway up` uploaded the `backend` folder.
+- First upload crashed with `node: .env: not found`. Fixed by reading `.env` only if it exists.
+- Second upload: `Database "railway" is ready.` and the backend is running.
+- Link: https://zippy-gentleness-production-6dbe8628.up.railway.app (health check shows `{"ok":true,"database":"connected"}`).
+- Signed up on my phone and laptop. Logging in with my old account failed, because the online database is new and empty.
+- Problem: every icon was an empty box. Railway skips folders named `node_modules` when uploading, and the web build keeps its icon fonts in `backend/public/assets/node_modules`. Fixed with `scripts/fix-web-assets.mjs`, which copies them to `assets/vendor` and updates the links. `npm run build:online` now runs it automatically.
+- After uploading again, the icons show on the online link.
+
+Expo Go on any network:
+
+- Claude added `.env` in the main folder with `EXPO_PUBLIC_API_URL=https://zippy-gentleness-production-6dbe8628.up.railway.app/api`. No password in it, the address is public.
+- Start the app with a tunnel so phones on any Wi-Fi or cell data can scan the QR code:
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npx expo start --tunnel --clear
+```
+
+- `--tunnel` first said I wasn't logged in to Expo. Fixed with `npx expo login`, then `npx expo start --tunnel --clear`. The QR code now uses an `.on.expo.app` address instead of `192.168.1.160`.
+- Tested: signed up and logged in on my phone through Expo Go, as Revon Moore, using the online backend.
+- The Expo tunnel web link (`.on.expo.app`) said "Cannot reach the server" in my laptop browser, because the backend only allowed `http://localhost:8081`. Fixed by adding the Variable `CORS_ORIGIN=*` on Railway (logins use a token, not cookies). Signed in on my laptop through the Railway link.
+
+How people use the app now:
+
+| Way in | Needs my laptop on? |
+|---|---|
+| Web link: https://zippy-gentleness-production-6dbe8628.up.railway.app | No |
+| Expo Go: scan the QR code from `npx expo start --tunnel` | Yes, only to share the app screens. Data goes to Railway |
+
+To update the online version after a change:
+
+```powershell
+cd C:\Users\rmoor\Budget-Spending-App
+npm run build:online
+cd backend
+railway up
+```
+- `package.json`: `build:online` builds the web app into `backend/public`.
+- `src/lib/api.ts`: uses the online backend when `EXPO_PUBLIC_API_URL` is set (for Expo Go) or when the web app is opened from the online link.
+- Checked: typecheck passes, 13 of 13 backend tests pass, and a test server handed out the web pages while `/api` still worked.
+
+```powershell
+git switch -c go-online
+npm run lint
+npm test
+npm run build:online
+```
+
 ## Ideas for later
 
 Decided to leave out (December 12): export to a spreadsheet and scanning bar codes. The app has what it needs.

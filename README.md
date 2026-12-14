@@ -77,6 +77,8 @@ A Node.js and MySQL backend for BudgetQuest, in the [`backend`](backend) folder.
 - Payday countdown and weekly or monthly category limits, saved in MySQL
 - Cleaner layout: no repeated information, a color for each category, Settings grouped into Account, Money and Look, and highlighted tabs
 
+**Try it online:** https://zippy-gentleness-production-6dbe8628.up.railway.app (sign up with any email). Expo Go also works from any network while `npx expo start --tunnel` runs.
+
 **Left out on purpose:** export to a spreadsheet and bar code scanning.
 
 **My work:** planned the backend features, set up the MySQL database, ran the backend and its tests, and fixed setup problems. The backend code was written with Claude (AI), and the app was connected to it with opencode (SubQ Savant 1.4 Free).

@@ -1,4 +1,10 @@
+import { existsSync } from 'node:fs';
+
 import { createDatabase } from './db.js';
+
+// On my laptop the settings come from .env. Online (Railway), there is no .env
+// and the settings come from the service's Variables instead.
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 const name = process.env.DB_NAME || 'budgetquest';
 try {

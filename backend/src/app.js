@@ -1,6 +1,8 @@
 import { Buffer } from 'node:buffer';
 import { randomInt, randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { extname, join, resolve, sep } from 'node:path';
 
 import { hashPassword, hashToken, newToken, passwordMatches } from './auth.js';
 import {
@@ -824,8 +826,53 @@ async function handle(db, req) {
   return route[2](ctx);
 }
 
-export function createApp(db, { corsOrigin }) {
+// ---------- Web app ----------
+
+const FILE_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.ttf': 'font/ttf',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+};
+
+/**
+ * Sends a file from the built web app (backend/public). Any page that is not a file,
+ * like /settings, gets index.html so the app can open that page itself.
+ */
+async function serveWeb(webDir, req, res) {
+  const root = resolve(webDir);
+  const path = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
+  const file = resolve(join(root, path));
+  const inside = file.startsWith(root + sep);
+  try {
+    if (!inside) throw new Error('outside');
+    const data = await readFile(file);
+    res.writeHead(200, { 'Content-Type': FILE_TYPES[extname(file)] ?? 'application/octet-stream' }).end(data);
+  } catch {
+    try {
+      const html = await readFile(join(root, 'index.html'));
+      res.writeHead(200, { 'Content-Type': FILE_TYPES['.html'] }).end(html);
+    } catch {
+      res.writeHead(404, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'Not found.' }));
+    }
+  }
+}
+
+/** webDir is optional. When set, the backend also hands out the web app. */
+export function createApp(db, { corsOrigin, webDir }) {
   return createServer(async (req, res) => {
+    const isApi = new URL(req.url, 'http://localhost').pathname.startsWith('/api');
+    if (webDir && !isApi && req.method === 'GET') {
+      await serveWeb(webDir, req, res);
+      return;
+    }
     res.setHeader('Access-Control-Allow-Origin', corsOrigin);
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
     res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
